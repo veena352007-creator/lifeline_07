@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header page-header-admin">
+    <div class="container header-flex-row">
+        <div>
+            <span class="section-eyebrow">Coordinator Control Panel</span>
+            <h1>Admin Dashboard</h1>
+            <p>Signed in as <strong>{{ session.get('admin_name', 'Administrator') }}</strong> ({{ session.get('admin_username') }})</p>
+        </div>
+        <form method="POST" action="{{ url_for('admin_logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline">Sign Out</button>
+        </form>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <!-- Summary Statistics -->
+        <div class="admin-stats-grid">
+            <div class="admin-stat-card">
+                <span class="admin-stat-val">{{ summary.total_donors }}</span>
+                <span class="admin-stat-lbl">Total Donors ({{ summary.available_donors }} Available)</span>
+            </div>
+            <div class="admin-stat-card">
+                <span class="admin-stat-val">{{ summary.pending_requests }}</span>
+                <span class="admin-stat-lbl">Pending Blood Requests</span>
+            </div>
+            <div class="admin-stat-card admin-stat-critical">
+                <span class="admin-stat-val">{{ summary.critical_active }}</span>
+                <span class="admin-stat-lbl">Critical Active Alerts</span>
+            </div>
+            <div class="admin-stat-card">
+                <span class="admin-stat-val">{{ summary.fulfilled_requests }}</span>
+                <span class="admin-stat-lbl">Fulfilled Requests</span>
+            </div>
+            <div class="admin-stat-card">
+                <span class="admin-stat-val">{{ summary.pending_connections }}</span>
+                <span class="admin-stat-lbl">Pending Connections</span>
+            </div>
+            <div class="admin-stat-card">
+                <span class="admin-stat-val">{{ summary.unread_messages }}</span>
+                <span class="admin-stat-lbl">Unread Contact Messages</span>
+            </div>
+        </div>
+
+        <!-- Blood Group Summary Strip -->
+        <div class="admin-panel-card">
+            <div class="panel-header-row">
+                <h2>Registered Donors by Blood Group</h2>
+            </div>
+            <div class="bg-summary-strip">
+                {% for bg, count in blood_group_counts.items() %}
+                    <div class="bg-summary-chip">
+                        <span class="blood-badge">{{ bg }}</span>
+                        <strong>{{ count }}</strong>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Quick Section Jump Links -->
+        <div class="admin-tabs-nav">
+            <a href="#requests-section" class="admin-tab-pill">Blood Requests ({{ blood_requests|length }})</a>
+            <a href="#donors-section" class="admin-tab-pill">Registered Donors ({{ donors|length }})</a>
+            <a href="#connections-section" class="admin-tab-pill">Connection Requests ({{ connections|length }})</a>
+            <a href="#messages-section" class="admin-tab-pill">Contact Messages ({{ messages|length }})</a>
+        </div>
+
+        <!-- 1. Blood Requests Management -->
+        <div class="admin-panel-card" id="requests-section">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Blood Requests Management</h2>
+                    <p>Approve, fulfill, reject, or remove blood requests. Patient contact numbers are visible only in this secure view.</p>
+                </div>
+                <input type="text" class="admin-table-search" data-table-target="adminRequestsTable" placeholder="Filter requests...">
+            </div>
+
+            <div class="table-responsive">
+                <table class="admin-table" id="adminRequestsTable">
+                    <thead>
+                        <tr>
+                            <th>Request ID</th>
+                            <th>Patient &amp; Contact</th>
+                            <th>Blood</th>
+                            <th>Hospital &amp; Location</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in blood_requests %}
+                            <tr class="{% if req.emergency_level == 'Critical' and req.status in ('Pending', 'Approved') %}row-critical{% endif %}">
+                                <td>
+                                    <strong>{{ req.request_code }}</strong><br>
+                                    <small>{{ req.required_date }}</small>
+                                </td>
+                                <td>
+                                    <strong>{{ req.patient_name }}</strong><br>
+                                    <small>&#128222; {{ req.contact_number }}</small>
+                                </td>
+                                <td>
+                                    <span class="blood-badge">{{ req.blood_group }}</span><br>
+                                    <small>{{ req.units_required }} unit(s)</small>
+                                </td>
+                                <td>
+                                    <strong>{{ req.hospital_name }}</strong><br>
+                                    <small>{{ req.city }}, {{ req.district }}, {{ req.state }}</small>
+                                </td>
+                                <td>
+                                    <span class="emergency-pill emergency-{{ req.emergency_level|lower }}">{{ req.emergency_level }}</span>
+                                </td>
+                                <td>
+                                    <span class="status-pill status-{{ req.status|lower }}">{{ req.status }}</span>
+                                </td>
+                                <td>
+                                    <div class="admin-action-stack">
+                                        <form method="POST" action="{{ url_for('admin_update_request_status', req_id=req.id) }}" class="inline-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <select name="status" class="select-compact" aria-label="Change request status">
+                                                {% for st in request_statuses %}
+                                                    <option value="{{ st }}" {% if req.status == st %}selected{% endif %}>{{ st }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-primary btn-xs">Update</button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('admin_delete_request', req_id=req.id) }}" class="inline-form" onsubmit="return confirm('Delete request {{ req.request_code }}?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="7" class="text-center">No blood requests found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. Registered Donors Management -->
+        <div class="admin-panel-card" id="donors-section">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Registered Donors Management</h2>
+                    <p>Update donor availability or delete duplicate/fake registrations.</p>
+                </div>
+                <input type="text" class="admin-table-search" data-table-target="adminDonorsTable" placeholder="Filter donors...">
+            </div>
+
+            <div class="table-responsive">
+                <table class="admin-table" id="adminDonorsTable">
+                    <thead>
+                        <tr>
+                            <th>Donor</th>
+                            <th>Age / Gender</th>
+                            <th>Blood</th>
+                            <th>Contact (Private)</th>
+                            <th>Location</th>
+                            <th>Availability</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in donors %}
+                            <tr>
+                                <td>
+                                    <strong>{{ d.full_name }}</strong><br>
+                                    <small>Last Donated: {{ d.last_donation_date or 'N/A' }}</small>
+                                </td>
+                                <td>{{ d.age }} yrs / {{ d.gender }}</td>
+                                <td><span class="blood-badge">{{ d.blood_group }}</span></td>
+                                <td>
+                                    &#128222; {{ d.mobile }}<br>
+                                    <small>{{ d.email }}</small>
+                                </td>
+                                <td>{{ d.city_village }}, {{ d.district }}, {{ d.state }}</td>
+                                <td>
+                                    <span class="availability-pill {% if d.availability_status == 'Available' %}avail-yes{% else %}avail-no{% endif %}">
+                                        {{ d.availability_status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="admin-action-stack">
+                                        <form method="POST" action="{{ url_for('admin_toggle_donor_availability', donor_id=d.id) }}" class="inline-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-outline btn-xs">Toggle Status</button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('admin_delete_donor', donor_id=d.id) }}" class="inline-form" onsubmit="return confirm('Remove donor {{ d.full_name }}?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="7" class="text-center">No registered donors found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. Safe Connection Requests -->
+        <div class="admin-panel-card" id="connections-section">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Safe Contact &amp; Donor-Acceptor Connections</h2>
+                    <p>Review privacy-protected contact requests submitted by users.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Target</th>
+                            <th>Requester</th>
+                            <th>Hospital / City</th>
+                            <th>Message</th>
+                            <th>Status</th>
+                            <th>Update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in connections %}
+                            <tr>
+                                <td><strong>{{ c.reference_code }}</strong></td>
+                                <td>
+                                    {% if c.target_type == 'donor' %}
+                                        Donor: <strong>{{ c.donor_name or 'Removed' }}</strong> ({{ c.donor_blood_group or '-' }})
+                                    {% else %}
+                                        Request: <strong>{{ c.target_request_code or 'Removed' }}</strong> ({{ c.target_request_blood_group or '-' }})
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <strong>{{ c.requester_name }}</strong><br>
+                                    <small>&#128222; {{ c.requester_phone }}</small>
+                                </td>
+                                <td>{{ c.hospital_or_city }}</td>
+                                <td class="msg-cell">{{ c.message }}</td>
+                                <td><span class="status-pill status-{{ c.status.split()[0]|lower }}">{{ c.status }}</span></td>
+                                <td>
+                                    <form method="POST" action="{{ url_for('admin_update_connection_status', conn_id=c.id) }}" class="inline-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <select name="status" class="select-compact">
+                                            {% for st in ['Pending Review', 'Connected', 'Closed'] %}
+                                                <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" class="btn btn-primary btn-xs">Save</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="7" class="text-center">No connection requests yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. Contact Messages -->
+        <div class="admin-panel-card" id="messages-section">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Contact Us Messages</h2>
+                    <p>Inquiries submitted through the public Contact page.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Sender</th>
+                            <th>Subject</th>
+                            <th>Message</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in messages %}
+                            <tr>
+                                <td>
+                                    <strong>{{ m.sender_name }}</strong><br>
+                                    <small>{{ m.email }}</small>
+                                </td>
+                                <td><strong>{{ m.subject }}</strong></td>
+                                <td class="msg-cell">{{ m.message }}</td>
+                                <td><span class="status-pill status-{{ m.status|lower }}">{{ m.status }}</span></td>
+                                <td>
+                                    <div class="admin-action-stack">
+                                        {% if m.status == 'Unread' %}
+                                            <form method="POST" action="{{ url_for('admin_mark_message_read', msg_id=m.id) }}" class="inline-form">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button type="submit" class="btn btn-outline btn-xs">Mark Read</button>
+                                            </form>
+                                        {% endif %}
+                                        <form method="POST" action="{{ url_for('admin_delete_message', msg_id=m.id) }}" class="inline-form" onsubmit="return confirm('Delete this message?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="5" class="text-center">No contact messages yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

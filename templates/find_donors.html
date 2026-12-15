@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Find Blood Donors – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container">
+        <span class="section-eyebrow">Location-Based Donor Search</span>
+        <h1>Find Blood Donors</h1>
+        <p>Search registered voluntary donors by blood group and location. Use the safe contact button to connect without exposing personal phone numbers.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <!-- Search & Filter Panel -->
+        <div class="filter-card">
+            <form method="GET" action="{{ url_for('find_donors') }}" id="donorSearchForm" class="filter-grid">
+                <div class="form-group">
+                    <label for="search_blood_group">Blood Group</label>
+                    <select id="search_blood_group" name="blood_group">
+                        <option value="">All Blood Groups</option>
+                        {% for bg in blood_groups %}
+                            <option value="{{ bg }}" {% if filters.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="search_state">State</label>
+                    <select id="search_state" name="state" data-district-target="search_district_datalist">
+                        <option value="">All States</option>
+                        {% for st in states_list %}
+                            <option value="{{ st }}" {% if filters.state == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="search_district">District</label>
+                    <input
+                        type="text"
+                        id="search_district"
+                        name="district"
+                        list="search_district_datalist"
+                        value="{{ filters.district }}"
+                        placeholder="e.g. Pune, Bengaluru Urban"
+                    >
+                    <datalist id="search_district_datalist"></datalist>
+                </div>
+
+                <div class="form-group">
+                    <label for="search_city">City / Village</label>
+                    <input
+                        type="text"
+                        id="search_city"
+                        name="city_village"
+                        value="{{ filters.city_village }}"
+                        placeholder="e.g. Kothrud, Sinnar"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="search_availability">Availability</label>
+                    <select id="search_availability" name="availability">
+                        <option value="">All Statuses</option>
+                        <option value="Available" {% if filters.availability == 'Available' %}selected{% endif %}>Available Only</option>
+                        <option value="Unavailable" {% if filters.availability == 'Unavailable' %}selected{% endif %}>Unavailable</option>
+                    </select>
+                </div>
+
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Search Donors</button>
+                    <a href="{{ url_for('find_donors') }}" class="btn btn-outline">Reset</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Results Header -->
+        <div class="results-bar">
+            <p class="results-count">
+                Showing <strong>{{ donors|length }}</strong> matching donor{% if donors|length != 1 %}s{% endif %}
+                {% if filters.blood_group %} for blood group <span class="blood-badge blood-badge-sm">{{ filters.blood_group }}</span>{% endif %}
+            </p>
+            {% if filters.blood_group and filters.blood_group in compatibility_chart %}
+                <p class="compat-tip">
+                    Compatible donor groups for <strong>{{ filters.blood_group }}</strong>:
+                    <span>{{ compatibility_chart[filters.blood_group].receive_from|join(', ') }}</span>
+                </p>
+            {% endif %}
+        </div>
+
+        <!-- Donor Cards Grid -->
+        {% if donors %}
+            <div class="cards-grid cards-grid-3">
+                {% for donor in donors %}
+                    <article class="donor-card">
+                        <div class="donor-card-header">
+                            <div class="blood-badge blood-badge-lg">{{ donor.blood_group }}</div>
+                            <span class="availability-pill {% if donor.availability_status == 'Available' %}avail-yes{% else %}avail-no{% endif %}">
+                                <span class="status-dot"></span>
+                                {{ donor.availability_status }}
+                            </span>
+                        </div>
+
+                        <div class="donor-card-body">
+                            <h3>{{ donor.full_name }}</h3>
+                            <p class="donor-location">
+                                &#128205; {{ donor.city_village }}, {{ donor.district }}, {{ donor.state }}
+                            </p>
+                            <div class="donor-meta">
+                                <span>
+                                    <strong>Last Donation:</strong>
+                                    {{ donor.last_donation_date if donor.last_donation_date else 'Not specified' }}
+                                </span>
+                                <span class="privacy-note">&#128274; Contact protected for donor privacy</span>
+                            </div>
+                        </div>
+
+                        <div class="donor-card-footer">
+                            <button
+                                type="button"
+                                class="btn btn-primary btn-block open-connection-modal"
+                                data-target-type="donor"
+                                data-target-id="{{ donor.id }}"
+                                data-target-label="Donor {{ donor.full_name }} ({{ donor.blood_group }} – {{ donor.city_village }}, {{ donor.district }})"
+                                {% if donor.availability_status != 'Available' %}title="Donor is currently marked unavailable, but you may still send a request."{% endif %}
+                            >
+                                Request Safe Contact
+                            </button>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">&#128269;</div>
+                <h3>No matching donors found</h3>
+                <p>Try broadening your location filters, checking compatible blood groups, or posting an emergency blood request.</p>
+                <div class="empty-actions">
+                    <a href="{{ url_for('find_donors') }}" class="btn btn-outline">Reset Filters</a>
+                    <a href="{{ url_for('request_blood') }}" class="btn btn-primary">Post a Blood Request</a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

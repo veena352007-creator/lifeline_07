@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="LifeLine – Community Blood Donor & Acceptor Finder. Connect voluntary blood donors with patients in medical emergencies.">
+    <title>{% block title %}LifeLine – Community Blood Donor & Acceptor Finder{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Top Emergency Notice Strip -->
+    <div class="top-strip">
+        <div class="container top-strip-inner">
+            <span>
+                <strong>Medical Assistance Platform:</strong>
+                Actual blood donation depends on hospital verification, donor eligibility &amp; blood-bank compatibility testing.
+            </span>
+            <a href="{{ url_for('requests_dashboard') }}" class="top-strip-link">View Active Requests &rarr;</a>
+        </div>
+    </div>
+
+    <!-- Main Navigation Bar -->
+    <header class="navbar">
+        <div class="container nav-container">
+            <a href="{{ url_for('index') }}" class="brand-logo" aria-label="LifeLine Home">
+                <span class="logo-icon" aria-hidden="true">
+                    <!-- Custom Heart & Blood Drop SVG Logo -->
+                    <svg viewBox="0 0 48 48" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 42C24 42 6 30.8 6 17.5C6 11.4 10.7 6.8 16.3 6.8C19.8 6.8 22.8 8.6 24 11.3C25.2 8.6 28.2 6.8 31.7 6.8C37.3 6.8 42 11.4 42 17.5C42 30.8 24 42 24 42Z" fill="#D32F2F"/>
+                        <path d="M24 15C24 15 18.2 21.8 18.2 26C18.2 29.2 20.8 31.8 24 31.8C27.2 31.8 29.8 29.2 29.8 26C29.8 21.8 24 15 24 15Z" fill="#FFFFFF"/>
+                        <circle cx="22.3" cy="26.2" r="1.3" fill="#FFCDD2"/>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">LifeLine</span>
+                    <span class="brand-tagline">Community Blood Finder</span>
+                </span>
+            </a>
+
+            <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <nav class="nav-links" id="navMenu" aria-label="Main navigation">
+                <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">Home</a>
+                <a href="{{ url_for('register_donor') }}" class="nav-link {% if request.endpoint == 'register_donor' %}active{% endif %}">Register as Donor</a>
+                <a href="{{ url_for('find_donors') }}" class="nav-link {% if request.endpoint == 'find_donors' %}active{% endif %}">Find Donors</a>
+                <a href="{{ url_for('request_blood') }}" class="nav-link {% if request.endpoint == 'request_blood' %}active{% endif %}">Request Blood</a>
+                <a href="{{ url_for('requests_dashboard') }}" class="nav-link {% if request.endpoint == 'requests_dashboard' %}active{% endif %}">Blood Requests</a>
+                <a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">About Us</a>
+                <a href="{{ url_for('contact') }}" class="nav-link {% if request.endpoint == 'contact' %}active{% endif %}">Contact</a>
+
+                {% if session.get('admin_id') %}
+                    <a href="{{ url_for('admin_dashboard') }}" class="nav-admin-btn active">Admin Panel</a>
+                {% else %}
+                    <a href="{{ url_for('admin_login') }}" class="nav-admin-btn">Admin</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <!-- Flash Notifications -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="container flash-container" id="flashContainer">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        <span class="alert-icon">
+                            {% if category == 'success' %}&#10003;{% elif category == 'warning' %}&#9888;{% else %}&#10005;{% endif %}
+                        </span>
+                        <span class="alert-text">{{ message }}</span>
+                        <button type="button" class="alert-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- Main Page Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Safe Contact / Connection Modal (Protects Donor & Patient Privacy) -->
+    <div class="modal-backdrop" id="connectionModal" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <div>
+                    <span class="badge badge-soft-red">Privacy-Protected Connection</span>
+                    <h3 id="modalTitle">Request Safe Contact</h3>
+                </div>
+                <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <p class="modal-subtitle" id="modalSubtitle">
+                To protect privacy, phone numbers and addresses are never displayed publicly. Submit your verified details below and a coordinator will help bridge the connection.
+            </p>
+            <div id="modalFeedback" class="modal-feedback" hidden></div>
+            <form id="connectionForm" method="POST" action="{{ url_for('create_connection_request') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="target_type" id="connTargetType" value="">
+                <input type="hidden" name="target_id" id="connTargetId" value="">
+
+                <div class="form-group">
+                    <label for="connRequesterName">Your Full Name <span class="required">*</span></label>
+                    <input type="text" id="connRequesterName" name="requester_name" required minlength="2" placeholder="Enter your full name">
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="connRequesterPhone">Contact Number (10 digits) <span class="required">*</span></label>
+                        <input type="tel" id="connRequesterPhone" name="requester_phone" required pattern="[0-9+\-\s]{10,15}" placeholder="e.g. 9876543210">
+                    </div>
+                    <div class="form-group">
+                        <label for="connRequesterEmail">Email (Optional)</label>
+                        <input type="email" id="connRequesterEmail" name="requester_email" placeholder="you@example.com">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="connHospitalCity">Hospital Name / City <span class="required">*</span></label>
+                    <input type="text" id="connHospitalCity" name="hospital_or_city" required minlength="2" placeholder="e.g. City Hospital, Pune">
+                </div>
+
+                <div class="form-group">
+                    <label for="connMessage">Message / Verification Note <span class="required">*</span></label>
+                    <textarea id="connMessage" name="message" rows="3" required minlength="5" placeholder="Mention required blood group, hospital ward, or donation readiness..."></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="submitConnectionBtn">Send Safe Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Medical Disclaimer Banner -->
+    <section class="disclaimer-band">
+        <div class="container disclaimer-inner">
+            <div class="disclaimer-icon" aria-hidden="true">&#9877;</div>
+            <div>
+                <strong>Important Medical Disclaimer:</strong>
+                LifeLine is a community assistance and coordination platform only. Actual blood donation, transfusion, and acceptance strictly depend on authorized hospital verification, licensed medical eligibility screening, and certified blood-bank cross-match compatibility testing.
+            </div>
+        </div>
+    </section>
+
+    <!-- Professional Footer -->
+    <footer class="footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a href="{{ url_for('index') }}" class="brand-logo footer-logo">
+                    <span class="logo-icon" aria-hidden="true">
+                        <svg viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M24 42C24 42 6 30.8 6 17.5C6 11.4 10.7 6.8 16.3 6.8C19.8 6.8 22.8 8.6 24 11.3C25.2 8.6 28.2 6.8 31.7 6.8C37.3 6.8 42 11.4 42 17.5C42 30.8 24 42 24 42Z" fill="#EF5350"/>
+                            <path d="M24 15C24 15 18.2 21.8 18.2 26C18.2 29.2 20.8 31.8 24 31.8C27.2 31.8 29.8 29.2 29.8 26C29.8 21.8 24 15 24 15Z" fill="#FFFFFF"/>
+                        </svg>
+                    </span>
+                    <span class="brand-text">
+                        <span class="brand-name">LifeLine</span>
+                        <span class="brand-tagline">Donate Blood, Save Lives</span>
+                    </span>
+                </a>
+                <p>
+                    A BE 2nd-Year Engineering Community Project dedicated to bridging voluntary blood donors and patients across urban and rural communities during critical medical needs.
+                </p>
+            </div>
+
+            <div class="footer-col">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="{{ url_for('index') }}">Home</a></li>
+                    <li><a href="{{ url_for('register_donor') }}">Register as Donor</a></li>
+                    <li><a href="{{ url_for('find_donors') }}">Find Blood Donors</a></li>
+                    <li><a href="{{ url_for('request_blood') }}">Request Blood</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-col">
+                <h4>Resources &amp; Info</h4>
+                <ul>
+                    <li><a href="{{ url_for('requests_dashboard') }}">Blood Request Dashboard</a></li>
+                    <li><a href="{{ url_for('about') }}">About &amp; Eligibility</a></li>
+                    <li><a href="{{ url_for('contact') }}">Contact Us</a></li>
+                    <li><a href="{{ url_for('admin_login') }}">Admin Dashboard</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-col">
+                <h4>Safety &amp; Privacy</h4>
+                <p class="footer-note">
+                    Donor phone numbers and sensitive patient details are never exposed publicly. All connections are mediated safely with hospital blood-bank guidance.
+                </p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <div class="container footer-bottom-inner">
+                <span>&copy; {{ current_year }} LifeLine – Community Blood Donor &amp; Acceptor Finder.</span>
+                <span>BE 2nd-Year Engineering Community Project</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

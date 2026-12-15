@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}LifeLine – Donate Blood, Save Lives{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container hero-grid">
+        <div class="hero-content fade-in-up">
+            <span class="hero-pill">
+                <span class="pulse-dot"></span>
+                Community Emergency Blood Assistance Network
+            </span>
+            <h1>Donate Blood, Save Lives.</h1>
+            <p class="hero-description">
+                LifeLine is a community-driven platform connecting voluntary blood donors with patients and families during medical emergencies. Search verified donors by blood group and location—quickly, safely, and responsibly.
+            </p>
+            <div class="hero-actions">
+                <a href="{{ url_for('register_donor') }}" class="btn btn-primary btn-lg">
+                    <span aria-hidden="true">&#10084;</span> Become a Donor
+                </a>
+                <a href="{{ url_for('find_donors') }}" class="btn btn-outline-red btn-lg">
+                    <span aria-hidden="true">&#128269;</span> Find Blood Donors
+                </a>
+            </div>
+            <div class="hero-sub-actions">
+                <span>Need blood urgently?</span>
+                <a href="{{ url_for('request_blood') }}" class="text-link">Submit a Blood Request &rarr;</a>
+            </div>
+        </div>
+
+        <!-- Live Community Impact Card -->
+        <div class="hero-visual fade-in-up">
+            <div class="impact-card">
+                <div class="impact-card-header">
+                    <div class="impact-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 48 48" width="32" height="32" fill="none">
+                            <path d="M24 6C24 6 11 20.5 11 29.5C11 36.7 16.8 42.5 24 42.5C31.2 42.5 37 36.7 37 29.5C37 20.5 24 6 24 6Z" fill="#D32F2F"/>
+                            <path d="M19.5 29.5C19.5 32 21.5 34 24 34" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <span class="impact-label">Live Database Metrics</span>
+                        <h3>Community Readiness</h3>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <span class="stat-number" data-count="{{ stats.total_donors }}">{{ stats.total_donors }}</span>
+                        <span class="stat-title">Registered Donors</span>
+                        <span class="stat-meta">{{ stats.available_donors }} currently available</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-number" data-count="{{ stats.active_requests }}">{{ stats.active_requests }}</span>
+                        <span class="stat-title">Active Blood Requests</span>
+                        <span class="stat-meta">Pending &amp; approved cases</span>
+                    </div>
+                    <div class="stat-box stat-box-wide">
+                        <div>
+                            <span class="stat-number" data-count="{{ stats.successful_connections }}">{{ stats.successful_connections }}</span>
+                            <span class="stat-title">Successful Connections</span>
+                        </div>
+                        <span class="stat-badge">Real DB Count</span>
+                    </div>
+                </div>
+
+                <div class="impact-footer-note">
+                    All figures are dynamically fetched from the LifeLine SQLite database.
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Emergency Blood Requests Section -->
+<section class="section section-light">
+    <div class="container">
+        <div class="section-header-row">
+            <div>
+                <span class="section-eyebrow">Urgent Community Needs</span>
+                <h2>Emergency Blood Requests</h2>
+                <p class="section-subtitle">
+                    Critical and urgent blood requests sorted by priority. Patient identities and personal phone numbers are protected.
+                </p>
+            </div>
+            <div class="section-header-actions">
+                <a href="{{ url_for('request_blood') }}" class="btn btn-primary">+ Post Blood Request</a>
+                <a href="{{ url_for('requests_dashboard') }}" class="btn btn-outline">View All Requests</a>
+            </div>
+        </div>
+
+        {% if emergency_requests %}
+            <div class="cards-grid cards-grid-2">
+                {% for req in emergency_requests %}
+                    <article class="request-card {% if req.emergency_level == 'Critical' %}card-critical{% elif req.emergency_level == 'Urgent' %}card-urgent{% endif %}">
+                        <div class="request-card-top">
+                            <div class="blood-badge blood-badge-lg">{{ req.blood_group }}</div>
+                            <div class="request-meta-right">
+                                <span class="emergency-pill emergency-{{ req.emergency_level|lower }}">
+                                    {% if req.emergency_level == 'Critical' %}&#9888; {% endif %}{{ req.emergency_level }}
+                                </span>
+                                <span class="status-pill status-{{ req.status|lower }}">{{ req.status }}</span>
+                            </div>
+                        </div>
+
+                        <div class="request-card-body">
+                            <div class="request-id-row">
+                                <span class="request-code">{{ req.request_code }}</span>
+                                <span class="units-chip">{{ req.units_required }} Unit{% if req.units_required > 1 %}s{% endif %} Needed</span>
+                            </div>
+                            <h3>{{ req.hospital_name }}</h3>
+                            <p class="location-line">
+                                &#128205; {{ req.city }}, {{ req.district }}, {{ req.state }}
+                            </p>
+                            <div class="request-details-mini">
+                                <span><strong>Patient Ref:</strong> {{ req.patient_name|mask_name }}</span>
+                                <span><strong>Required By:</strong> {{ req.required_date }}</span>
+                            </div>
+                        </div>
+
+                        <div class="request-card-footer">
+                            <button
+                                type="button"
+                                class="btn btn-primary btn-sm open-connection-modal"
+                                data-target-type="blood_request"
+                                data-target-id="{{ req.id }}"
+                                data-target-label="Request {{ req.request_code }} ({{ req.blood_group }} at {{ req.hospital_name }})"
+                            >
+                                Offer to Donate
+                            </button>
+                            <a href="{{ url_for('find_donors', blood_group=req.blood_group, state=req.state) }}" class="btn btn-outline btn-sm">
+                                Match Donors
+                            </a>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <h3>No Active Emergency Requests</h3>
+                <p>There are currently no pending or approved emergency blood requests.</p>
+                <a href="{{ url_for('request_blood') }}" class="btn btn-primary">Submit a Blood Request</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Blood Donation Awareness Section -->
+<section class="section">
+    <div class="container">
+        <div class="section-header-center">
+            <span class="section-eyebrow">Why Your Donation Matters</span>
+            <h2>Blood Donation Awareness &amp; Eligibility</h2>
+            <p class="section-subtitle">
+                A single voluntary donation can support up to three patients through separated components (red cells, plasma, platelets).
+            </p>
+        </div>
+
+        <div class="cards-grid cards-grid-3">
+            <div class="info-card">
+                <div class="info-icon" aria-hidden="true">&#129656;</div>
+                <h3>Who Can Donate?</h3>
+                <ul class="check-list">
+                    <li>Healthy adults aged <strong>18 to 65 years</strong></li>
+                    <li>Minimum body weight of <strong>45–50 kg</strong> (as per hospital norms)</li>
+                    <li>Normal hemoglobin, blood pressure, and general wellness</li>
+                    <li>Minimum gap of <strong>3 months (90 days)</strong> since last whole blood donation</li>
+                </ul>
+            </div>
+
+            <div class="info-card">
+                <div class="info-icon" aria-hidden="true">&#128274;</div>
+                <h3>Privacy-First Coordination</h3>
+                <ul class="check-list">
+                    <li>Donor phone numbers and addresses are <strong>never shown publicly</strong></li>
+                    <li>Patient personal information is masked on public dashboards</li>
+                    <li>Safe request-to-connect workflow logs every inquiry cleanly</li>
+                    <li>Hospital blood-bank screening remains mandatory before transfusion</li>
+                </ul>
+            </div>
+
+            <div class="info-card">
+                <div class="info-icon" aria-hidden="true">&#127973;</div>
+                <h3>How LifeLine Helps</h3>
+                <ul class="check-list">
+                    <li>Filter available donors by <strong>Blood Group, State, District &amp; City</strong></li>
+                    <li>Post urgent hospital requests with a unique tracking Request ID</li>
+                    <li>Highlight <strong>Critical</strong> emergencies for immediate visibility</li>
+                    <li>Connects both rural PHCs and urban multi-specialty hospitals</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Interactive Blood Group Compatibility Chart -->
+<section class="section section-light" id="compatibility-section">
+    <div class="container">
+        <div class="section-header-center">
+            <span class="section-eyebrow">Quick Reference</span>
+            <h2>Interactive Blood Group Compatibility Chart</h2>
+            <p class="section-subtitle">
+                Click any blood group below to highlight compatible donors and recipients. Always confirm via hospital cross-matching.
+            </p>
+        </div>
+
+        <div class="compat-selector" id="compatSelector" role="group" aria-label="Select blood group">
+            {% for bg in blood_groups %}
+                <button type="button" class="compat-btn {% if bg == 'O+' %}active{% endif %}" data-blood="{{ bg }}">
+                    {{ bg }}
+                </button>
+            {% endfor %}
+        </div>
+
+        <div class="compat-summary-banner" id="compatSummary">
+            <div>
+                <span class="compat-tag">Selected Group: <strong id="selectedGroupLabel">O+</strong></span>
+            </div>
+            <div class="compat-lists">
+                <div><strong>Can Receive From:</strong> <span id="canReceiveLabel">O-, O+</span></div>
+                <div><strong>Can Donate To:</strong> <span id="canDonateLabel">O+, A+, B+, AB+</span></div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="compat-table">
+                <thead>
+                    <tr>
+                        <th>Blood Group</th>
+                        <th>Can Donate Red Cells To</th>
+                        <th>Can Receive Red Cells From</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bg, info in compatibility_chart.items() %}
+                        <tr data-row-blood="{{ bg }}" class="{% if bg == 'O+' %}compat-row-active{% endif %}">
+                            <td><span class="blood-badge">{{ bg }}</span></td>
+                            <td>{{ info.donate_to|join(', ') }}</td>
+                            <td>{{ info.receive_from|join(', ') }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.LIFELINE_COMPATIBILITY = {{ compatibility_chart|tojson }};
+</script>
+{% endblock %}

@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Request Blood – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container">
+        <span class="section-eyebrow">Emergency &amp; Scheduled Support</span>
+        <h1>Request Blood</h1>
+        <p>Submit a blood requirement request. A unique Blood Request ID will be generated for tracking while keeping sensitive patient details private.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container form-layout-grid">
+        <div class="form-card">
+            {% if created_request %}
+                <div class="success-receipt-card">
+                    <div class="receipt-badge">Request Confirmed &amp; Saved</div>
+                    <h2>Blood Request ID: <span class="request-code-big">{{ created_request.request_code }}</span></h2>
+                    <p>
+                        Your request for <strong>{{ created_request.units_required }} unit(s)</strong> of
+                        <span class="blood-badge">{{ created_request.blood_group }}</span> at
+                        <strong>{{ created_request.hospital_name }} ({{ created_request.city }})</strong>
+                        has been recorded with priority <strong>{{ created_request.emergency_level }}</strong>.
+                    </p>
+                    <div class="receipt-actions">
+                        <a href="{{ url_for('requests_dashboard') }}" class="btn btn-primary">View Blood Request Dashboard</a>
+                        <a href="{{ url_for('find_donors', blood_group=created_request.blood_group) }}" class="btn btn-outline-red">Search Matching Donors</a>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="form-card-header">
+                <h2>Blood Request Form</h2>
+                <p>All fields marked <span class="required">*</span> are required. Patient phone numbers are visible only to authorized administrators.</p>
+            </div>
+
+            <form method="POST" action="{{ url_for('request_blood') }}" id="bloodRequestForm" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="form-section-title">Patient &amp; Blood Requirement</div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="patient_name">Patient Name <span class="required">*</span></label>
+                        <input
+                            type="text"
+                            id="patient_name"
+                            name="patient_name"
+                            required
+                            value="{{ form_data.get('patient_name', '') }}"
+                            placeholder="Full name (masked publicly)"
+                        >
+                        <small class="field-error" id="err_patient_name"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="req_blood_group">Required Blood Group <span class="required">*</span></label>
+                        <select id="req_blood_group" name="blood_group" required>
+                            <option value="">-- Select Blood Group --</option>
+                            {% for bg in blood_groups %}
+                                <option value="{{ bg }}" {% if form_data.get('blood_group') == bg %}selected{% endif %}>{{ bg }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="field-error" id="err_req_blood_group"></small>
+                    </div>
+                </div>
+
+                <div class="form-row-3">
+                    <div class="form-group">
+                        <label for="units_required">Units Required <span class="required">*</span></label>
+                        <input
+                            type="number"
+                            id="units_required"
+                            name="units_required"
+                            required
+                            min="1"
+                            max="20"
+                            value="{{ form_data.get('units_required', '1') }}"
+                        >
+                        <small class="field-error" id="err_units_required"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="emergency_level">Emergency Level <span class="required">*</span></label>
+                        <select id="emergency_level" name="emergency_level" required>
+                            {% for level in emergency_levels %}
+                                <option value="{{ level }}" {% if form_data.get('emergency_level', 'Urgent') == level %}selected{% endif %}>{{ level }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="required_date">Required Date <span class="required">*</span></label>
+                        <input
+                            type="date"
+                            id="required_date"
+                            name="required_date"
+                            required
+                            min="{{ today_str }}"
+                            value="{{ form_data.get('required_date', today_str) }}"
+                        >
+                        <small class="field-error" id="err_required_date"></small>
+                    </div>
+                </div>
+
+                <div class="form-section-title">Hospital &amp; Location Details</div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="hospital_name">Hospital Name <span class="required">*</span></label>
+                        <input
+                            type="text"
+                            id="hospital_name"
+                            name="hospital_name"
+                            required
+                            value="{{ form_data.get('hospital_name', '') }}"
+                            placeholder="e.g. Sahyadri Specialty Hospital"
+                        >
+                        <small class="field-error" id="err_hospital_name"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact_number">Attendant / Desk Contact Number (Private) <span class="required">*</span></label>
+                        <input
+                            type="tel"
+                            id="contact_number"
+                            name="contact_number"
+                            required
+                            value="{{ form_data.get('contact_number', '') }}"
+                            placeholder="10-digit mobile number"
+                        >
+                        <small class="field-error" id="err_contact_number"></small>
+                    </div>
+                </div>
+
+                <div class="form-row-3">
+                    <div class="form-group">
+                        <label for="req_state">State <span class="required">*</span></label>
+                        <select id="req_state" name="state" required data-district-target="req_district_datalist">
+                            <option value="">-- Select State --</option>
+                            {% for st in states_list %}
+                                <option value="{{ st }}" {% if form_data.get('state') == st %}selected{% endif %}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="field-error" id="err_req_state"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="req_district">District <span class="required">*</span></label>
+                        <input
+                            type="text"
+                            id="req_district"
+                            name="district"
+                            list="req_district_datalist"
+                            required
+                            value="{{ form_data.get('district', '') }}"
+                            placeholder="Select or type district"
+                        >
+                        <datalist id="req_district_datalist"></datalist>
+                        <small class="field-error" id="err_req_district"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="req_city">City / Town <span class="required">*</span></label>
+                        <input
+                            type="text"
+                            id="req_city"
+                            name="city"
+                            required
+                            value="{{ form_data.get('city', '') }}"
+                            placeholder="e.g. Deccan Gymkhana"
+                        >
+                        <small class="field-error" id="err_req_city"></small>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="additional_info">Additional Information (Optional)</label>
+                    <textarea
+                        id="additional_info"
+                        name="additional_info"
+                        rows="3"
+                        maxlength="500"
+                        placeholder="Mention blood bank counter instructions or timing (avoid sensitive medical records)."
+                    >{{ form_data.get('additional_info', '') }}</textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-lg">Submit Blood Request</button>
+                    <button type="reset" class="btn btn-outline">Clear Form</button>
+                </div>
+            </form>
+        </div>
+
+        <aside class="sidebar-stack">
+            <div class="sidebar-card sidebar-card-accent">
+                <h3>Emergency Levels Guide</h3>
+                <ul class="level-guide">
+                    <li><span class="emergency-pill emergency-critical">Critical</span> Immediate ICU, trauma, or life-threatening need (within hours).</li>
+                    <li><span class="emergency-pill emergency-urgent">Urgent</span> Surgery or transfusion scheduled within 24–48 hours.</li>
+                    <li><span class="emergency-pill emergency-normal">Normal</span> Planned transfusion or upcoming procedure.</li>
+                </ul>
+            </div>
+
+            <div class="sidebar-card">
+                <h3>Patient Privacy Notice</h3>
+                <p>
+                    On the public Blood Request Dashboard, patient names are automatically masked and contact phone numbers are hidden. Only verified administrators view full contact details to coordinate safely.
+                </p>
+            </div>
+        </aside>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}About Us – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container">
+        <span class="section-eyebrow">BE 2nd-Year Engineering Community Project</span>
+        <h1>About LifeLine</h1>
+        <p>Bridging the gap between voluntary blood donors and patients in urgent need across both rural and urban communities.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="about-grid">
+            <div class="about-card">
+                <span class="about-tag">01 / Introduction</span>
+                <h2>What is LifeLine?</h2>
+                <p>
+                    <strong>LifeLine – Community Blood Donor &amp; Acceptor Finder</strong> is a full-stack web platform built to simplify how patients, hospitals, and families discover nearby voluntary blood donors during emergencies and planned medical procedures.
+                </p>
+                <p>
+                    Built using Python Flask, SQLite, HTML, CSS, and JavaScript, LifeLine turns fragmented social-media forwards into an organized, searchable, privacy-respecting community registry.
+                </p>
+            </div>
+
+            <div class="about-card">
+                <span class="about-tag">02 / Problem Statement</span>
+                <h2>The Challenge During Emergencies</h2>
+                <p>
+                    During medical emergencies, surgeries, trauma, or thalassemia care, families often struggle to find matching blood donors—especially rare groups like O-, AB-, and B-. Unverified social-media posts frequently expose private phone numbers and lead to delays.
+                </p>
+                <p>
+                    Rural and semi-urban towns face an even sharper shortage of accessible digital directories connecting nearby willing donors with local health centres.
+                </p>
+            </div>
+        </div>
+
+        <div class="section-spacer">
+            <div class="section-header-center">
+                <span class="section-eyebrow">Project Objectives</span>
+                <h2>Core Goals of LifeLine</h2>
+            </div>
+
+            <div class="cards-grid cards-grid-3">
+                <div class="info-card">
+                    <h3>Fast Location-Based Search</h3>
+                    <p>Allow patients and hospital coordinators to filter donors accurately by Blood Group, State, District, and City or Village.</p>
+                </div>
+                <div class="info-card">
+                    <h3>Structured Emergency Tracking</h3>
+                    <p>Assign every blood request a unique tracking ID and highlight Critical requests on a centralized live dashboard.</p>
+                </div>
+                <div class="info-card">
+                    <h3>Privacy &amp; Verification First</h3>
+                    <p>Protect donor phone numbers and sensitive patient details while enforcing hospital and blood-bank medical verification.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- How LifeLine Works -->
+        <div class="section-spacer">
+            <div class="section-header-center">
+                <span class="section-eyebrow">Workflow</span>
+                <h2>How LifeLine Works</h2>
+            </div>
+
+            <div class="steps-grid">
+                <div class="step-card">
+                    <span class="step-num">1</span>
+                    <h3>Volunteer Registers</h3>
+                    <p>Eligible adults (18+) register their blood group, location, and availability status into the SQLite registry.</p>
+                </div>
+                <div class="step-card">
+                    <span class="step-num">2</span>
+                    <h3>Search or Request</h3>
+                    <p>Patients or families search matching donors by location or submit an urgent blood request with a unique ID.</p>
+                </div>
+                <div class="step-card">
+                    <span class="step-num">3</span>
+                    <h3>Safe Connection</h3>
+                    <p>A privacy-safe connection request is logged without exposing private numbers publicly; coordinators help bridge contact.</p>
+                </div>
+                <div class="step-card">
+                    <span class="step-num">4</span>
+                    <h3>Hospital Verification</h3>
+                    <p>Actual blood donation happens only at a licensed hospital or blood bank after eligibility screening and cross-matching.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Benefits to Rural & Urban Communities -->
+        <div class="section-spacer">
+            <div class="about-grid">
+                <div class="info-card">
+                    <h3>Benefits for Rural Communities</h3>
+                    <ul class="check-list">
+                        <li>Village and taluka-level search helps locate local donors near Primary Health Centres (PHCs)</li>
+                        <li>Reduces critical travel delays when blood banks are far away</li>
+                        <li>Mobile-friendly, lightweight interface works cleanly on low-bandwidth connections</li>
+                    </ul>
+                </div>
+                <div class="info-card">
+                    <h3>Benefits for Urban Communities</h3>
+                    <ul class="check-list">
+                        <li>Filters across dense city neighborhoods and multi-specialty hospitals</li>
+                        <li>Helps coordinate urgent rare blood group requirements quickly</li>
+                        <li>Encourages youth and college NSS/volunteer networks to track regular donation eligibility</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Eligibility & Compatibility Reference -->
+        <div class="section-spacer">
+            <div class="about-card">
+                <span class="about-tag">Medical Safety &amp; Eligibility</span>
+                <h2>Blood Donation Eligibility &amp; Assistance Notice</h2>
+                <p>
+                    General guidelines require donors to be <strong>18–65 years old</strong>, weigh at least <strong>45 kg</strong>, maintain healthy hemoglobin levels, and wait at least <strong>90 days</strong> between whole blood donations.
+                </p>
+                <p class="disclaimer-inline">
+                    <strong>Important:</strong> LifeLine is strictly an assistance and coordination platform. Actual blood donation depends on formal hospital verification, licensed physician donor eligibility screening, and certified blood-bank compatibility testing.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

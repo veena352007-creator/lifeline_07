@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Blood Request Dashboard – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container header-flex-row">
+        <div>
+            <span class="section-eyebrow">Live Active Requirements</span>
+            <h1>Blood Request Dashboard</h1>
+            <p>Browse active blood requests prioritized by emergency level. Critical requests are highlighted for immediate community response.</p>
+        </div>
+        <div>
+            <a href="{{ url_for('request_blood') }}" class="btn btn-primary btn-lg">+ New Blood Request</a>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        {% if critical_count > 0 %}
+            <div class="critical-alert-banner">
+                <span class="pulse-dot"></span>
+                <strong>Emergency Alert:</strong>
+                There {% if critical_count == 1 %}is{% else %}are{% endif %} currently
+                <strong>{{ critical_count }} Critical</strong> blood request{% if critical_count > 1 %}s{% endif %} requiring urgent community support.
+            </div>
+        {% endif %}
+
+        <!-- Filter & Search Bar -->
+        <div class="filter-card">
+            <form method="GET" action="{{ url_for('requests_dashboard') }}" class="filter-grid filter-grid-5">
+                <div class="form-group">
+                    <label for="filter_blood_group">Blood Group</label>
+                    <select id="filter_blood_group" name="blood_group">
+                        <option value="">All Groups</option>
+                        {% for bg in blood_groups %}
+                            <option value="{{ bg }}" {% if filters.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="filter_emergency">Emergency Level</label>
+                    <select id="filter_emergency" name="emergency_level">
+                        <option value="">All Levels</option>
+                        {% for level in emergency_levels %}
+                            <option value="{{ level }}" {% if filters.emergency_level == level %}selected{% endif %}>{{ level }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="filter_status">Request Status</label>
+                    <select id="filter_status" name="status">
+                        <option value="" {% if not filters.status %}selected{% endif %}>Active (Pending &amp; Approved)</option>
+                        <option value="Approved" {% if filters.status == 'Approved' %}selected{% endif %}>Approved Only</option>
+                        <option value="Pending" {% if filters.status == 'Pending' %}selected{% endif %}>Pending Only</option>
+                        <option value="Fulfilled" {% if filters.status == 'Fulfilled' %}selected{% endif %}>Fulfilled Archive</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="filter_location">Search Location / Hospital / ID</label>
+                    <input
+                        type="text"
+                        id="filter_location"
+                        name="location"
+                        value="{{ filters.location }}"
+                        placeholder="City, hospital, or LL-REQ..."
+                    >
+                </div>
+
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                    <a href="{{ url_for('requests_dashboard') }}" class="btn btn-outline">Reset</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="results-bar">
+            <p class="results-count">
+                Showing <strong>{{ blood_requests|length }}</strong> blood request{% if blood_requests|length != 1 %}s{% endif %}
+            </p>
+            <p class="privacy-note">&#128274; Patient names are masked and phone numbers are hidden for safety.</p>
+        </div>
+
+        {% if blood_requests %}
+            <div class="cards-grid cards-grid-2">
+                {% for req in blood_requests %}
+                    <article class="request-card {% if req.emergency_level == 'Critical' %}card-critical{% elif req.emergency_level == 'Urgent' %}card-urgent{% endif %}">
+                        <div class="request-card-top">
+                            <div class="blood-badge blood-badge-lg">{{ req.blood_group }}</div>
+                            <div class="request-meta-right">
+                                <span class="emergency-pill emergency-{{ req.emergency_level|lower }}">
+                                    {% if req.emergency_level == 'Critical' %}&#9888; {% endif %}{{ req.emergency_level }}
+                                </span>
+                                <span class="status-pill status-{{ req.status|lower }}">{{ req.status }}</span>
+                            </div>
+                        </div>
+
+                        <div class="request-card-body">
+                            <div class="request-id-row">
+                                <span class="request-code">{{ req.request_code }}</span>
+                                <span class="units-chip">{{ req.units_required }} Unit{% if req.units_required > 1 %}s{% endif %} Required</span>
+                            </div>
+                            <h3>{{ req.hospital_name }}</h3>
+                            <p class="location-line">
+                                &#128205; {{ req.city }}, {{ req.district }}, {{ req.state }}
+                            </p>
+                            <div class="request-details-mini">
+                                <span><strong>Patient Ref:</strong> {{ req.patient_name|mask_name }}</span>
+                                <span><strong>Required Date:</strong> {{ req.required_date }}</span>
+                            </div>
+                        </div>
+
+                        <div class="request-card-footer">
+                            {% if req.status != 'Fulfilled' %}
+                                <button
+                                    type="button"
+                                    class="btn btn-primary btn-sm open-connection-modal"
+                                    data-target-type="blood_request"
+                                    data-target-id="{{ req.id }}"
+                                    data-target-label="Request {{ req.request_code }} ({{ req.blood_group }} at {{ req.hospital_name }})"
+                                >
+                                    Offer to Donate
+                                </button>
+                                <a href="{{ url_for('find_donors', blood_group=req.blood_group, state=req.state) }}" class="btn btn-outline btn-sm">
+                                    Find {{ req.blood_group }} Donors
+                                </a>
+                            {% else %}
+                                <span class="fulfilled-label">&#10003; Request Fulfilled</span>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <h3>No blood requests match your filters</h3>
+                <p>Try resetting your search filters or submit a new blood request.</p>
+                <a href="{{ url_for('requests_dashboard') }}" class="btn btn-outline">Reset Filters</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
