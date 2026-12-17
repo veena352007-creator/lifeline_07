@@ -14,6 +14,7 @@ BLOOD_GROUPS = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
 EMERGENCY_LEVELS = ("Normal", "Urgent", "Critical")
 AVAILABILITY_OPTIONS = ("Available", "Unavailable")
 REQUEST_STATUSES = ("Pending", "Approved", "Fulfilled", "Rejected")
+CONNECTION_STATUSES = ("Direct Connected", "Donor En Route", "Donation Completed", "Closed")
 
 
 def get_db_connection():
@@ -104,7 +105,7 @@ def init_db():
         """
     )
 
-    # 5. Safe Connection Requests Table (protects donor & patient privacy)
+    # 5. Direct Connection Requests Table (connects donor & patient directly without admin mediation)
     cursor.execute(
         """
         CREATE TABLE IF NOT EXISTS connection_requests (
@@ -118,10 +119,25 @@ def init_db():
             requester_email TEXT DEFAULT '',
             hospital_or_city TEXT NOT NULL,
             message TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'Pending Review',
+            status TEXT NOT NULL DEFAULT 'Direct Connected',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (donor_id) REFERENCES donors(id) ON DELETE CASCADE,
             FOREIGN KEY (blood_request_id) REFERENCES blood_requests(id) ON DELETE CASCADE
+        );
+        """
+    )
+
+    # 6. Direct Donor-Patient Chat Messages Table
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS direct_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            connection_id INTEGER NOT NULL,
+            sender_role TEXT NOT NULL CHECK(sender_role IN ('donor', 'patient')),
+            sender_name TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (connection_id) REFERENCES connection_requests(id) ON DELETE CASCADE
         );
         """
     )
@@ -420,10 +436,10 @@ def seed_initial_data(conn):
             ),
         )
 
-    # Seed sample safe connection record
+    # Seed sample direct connection records
     conn_count = cursor.execute("SELECT COUNT(*) FROM connection_requests").fetchone()[0]
     if conn_count == 0:
-        cursor.execute(
+        cursor.executemany(
             """
             INSERT INTO connection_requests (
                 reference_code, target_type, donor_id, blood_request_id,
@@ -431,18 +447,64 @@ def seed_initial_data(conn):
                 hospital_or_city, message, status
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (
-                "LL-CON-5001",
-                "donor",
-                1,
-                None,
-                "District Blood Bank Desk",
-                "9830000301",
-                "bloodbank@example.org",
-                "Pune City Hospital",
-                "Verified hospital requirement for O+ blood unit. Requesting availability confirmation.",
-                "Connected",
-            ),
+            [
+                (
+                    "LL-CON-5001",
+                    "donor",
+                    1,
+                    None,
+                    "District Blood Bank Desk",
+                    "9830000301",
+                    "bloodbank@example.org",
+                    "Pune City Hospital",
+                    "Urgent requirement for O+ blood unit at Pune City Hospital. Please call or reply directly.",
+                    "Direct Connected",
+                ),
+                (
+                    "LL-CON-5002",
+                    "blood_request",
+                    None,
+                    1,
+                    "Sneha Kulkarni (O- Donor)",
+                    "9810000104",
+                    "sneha.k@example.org",
+                    "Shivajinagar, Pune",
+                    "I am O- and located nearby in Shivajinagar. Ready to come to Sahyadri Hospital today.",
+                    "Direct Connected",
+                ),
+            ],
         )
+
+    # Seed sample direct donor-patient messages
+    dm_count = cursor.execute("SELECT COUNT(*) FROM direct_messages").fetchone()[0]
+    if dm_count == 0:
+        first_conn = cursor.execute(
+            "SELECT id, requester_name, message FROM connection_requests ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+        if first_conn:
+            cursor.execute(
+                """
+                INSERT INTO direct_messages (connection_id, sender_role, sender_name, message)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    first_conn["id"],
+                    "patient",
+                    first_conn["requester_name"],
+                    first_conn["message"],
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO direct_messages (connection_id, sender_role, sender_name, message)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    first_conn["id"],
+                    "donor",
+                    "Aarav Sharma",
+                    "Hello, I am available in Kothrud and can reach Pune City Hospital within 30 minutes.",
+                ),
+            )
 
     conn.commit()

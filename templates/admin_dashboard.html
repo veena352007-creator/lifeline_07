@@ -37,8 +37,8 @@
                 <span class="admin-stat-lbl">Fulfilled Requests</span>
             </div>
             <div class="admin-stat-card">
-                <span class="admin-stat-val">{{ summary.pending_connections }}</span>
-                <span class="admin-stat-lbl">Pending Connections</span>
+                <span class="admin-stat-val">{{ summary.active_direct_connections }}</span>
+                <span class="admin-stat-lbl">Active Direct Connections</span>
             </div>
             <div class="admin-stat-card">
                 <span class="admin-stat-val">{{ summary.unread_messages }}</span>
@@ -206,12 +206,12 @@
             </div>
         </div>
 
-        <!-- 3. Safe Connection Requests -->
+        <!-- 3. Direct Donor-Patient Connections -->
         <div class="admin-panel-card" id="connections-section">
             <div class="panel-header-row">
                 <div>
-                    <h2>Safe Contact &amp; Donor-Acceptor Connections</h2>
-                    <p>Review privacy-protected contact requests submitted by users.</p>
+                    <h2>Direct Donor–Patient Connections</h2>
+                    <p>Read-only audit view of peer-to-peer connections. Donors and patients coordinate directly without admin approval.</p>
                 </div>
             </div>
 
@@ -247,15 +247,18 @@
                                 <td class="msg-cell">{{ c.message }}</td>
                                 <td><span class="status-pill status-{{ c.status.split()[0]|lower }}">{{ c.status }}</span></td>
                                 <td>
-                                    <form method="POST" action="{{ url_for('admin_update_connection_status', conn_id=c.id) }}" class="inline-form">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <select name="status" class="select-compact">
-                                            {% for st in ['Pending Review', 'Connected', 'Closed'] %}
-                                                <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
-                                            {% endfor %}
-                                        </select>
-                                        <button type="submit" class="btn btn-primary btn-xs">Save</button>
-                                    </form>
+                                    <div class="admin-action-stack">
+                                        <a href="{{ url_for('direct_connect_room', reference_code=c.reference_code) }}" class="btn btn-outline btn-xs">View Chat</a>
+                                        <form method="POST" action="{{ url_for('admin_update_connection_status', conn_id=c.id) }}" class="inline-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <select name="status" class="select-compact">
+                                                {% for st in connection_statuses %}
+                                                    <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-primary btn-xs">Save</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         {% else %}

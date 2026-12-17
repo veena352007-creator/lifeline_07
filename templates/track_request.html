@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Patient Request Tracker – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container header-flex-row">
+        <div>
+            <span class="section-eyebrow">Self-Service Patient &amp; Family Portal</span>
+            <h1>Track Blood Request</h1>
+            <p>View donors who offered to donate directly, call or message them immediately, and mark your request fulfilled yourself—no admin needed.</p>
+        </div>
+        {% if blood_request %}
+            <form method="POST" action="{{ url_for('track_request_logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline">Track Another Request</button>
+            </form>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        {% if not blood_request %}
+            <div class="auth-card">
+                <div class="auth-header">
+                    <span class="badge badge-soft-red">Instant Direct Donor Offers</span>
+                    <h2>Open Your Blood Request</h2>
+                    <p>Enter your unique Blood Request ID and the contact number submitted with the request.</p>
+                </div>
+
+                <form method="POST" action="{{ url_for('track_request') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-group">
+                        <label for="track_req_code">Blood Request ID <span class="required">*</span></label>
+                        <input type="text" id="track_req_code" name="request_code" required placeholder="e.g. LL-REQ-1001">
+                    </div>
+                    <div class="form-group">
+                        <label for="track_phone">Contact Number (10 digits) <span class="required">*</span></label>
+                        <input type="tel" id="track_phone" name="contact_number" required placeholder="e.g. 9820000201">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block btn-lg">Open Request Tracker</button>
+                </form>
+
+                <div class="auth-note">
+                    <strong>Need to create a request?</strong> <a href="{{ url_for('request_blood') }}" class="text-link">Submit Blood Request</a>.
+                    <br><br>
+                    <strong>Demo Tip:</strong> Try <code>LL-REQ-1001</code> and <code>9820000201</code>.
+                </div>
+            </div>
+        {% else %}
+            <div class="portal-top-grid">
+                <div class="form-card">
+                    <div class="request-card-top">
+                        <div class="blood-badge blood-badge-lg">{{ blood_request.blood_group }}</div>
+                        <div class="request-meta-right">
+                            <span class="request-code">{{ blood_request.request_code }}</span>
+                            <span class="emergency-pill emergency-{{ blood_request.emergency_level|lower }}">{{ blood_request.emergency_level }}</span>
+                            <span class="status-pill status-{{ blood_request.status|lower }}">{{ blood_request.status }}</span>
+                        </div>
+                    </div>
+                    <h2>{{ blood_request.hospital_name }}</h2>
+                    <p class="location-line">&#128205; {{ blood_request.city }}, {{ blood_request.district }}, {{ blood_request.state }}</p>
+                    <p class="party-meta"><strong>Patient:</strong> {{ blood_request.patient_name }} &bull; <strong>Units:</strong> {{ blood_request.units_required }} &bull; <strong>Required By:</strong> {{ blood_request.required_date }}</p>
+                    <p class="party-meta"><strong>Contact Number:</strong> {{ blood_request.contact_number }}</p>
+                </div>
+
+                <div class="sidebar-card sidebar-card-accent">
+                    <h3>Self-Service Request Status</h3>
+                    <p>Received the needed blood units? Mark your request fulfilled directly so donors know it is resolved.</p>
+                    <form method="POST" action="{{ url_for('track_request_update_status') }}" class="direct-action-row">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% if blood_request.status != 'Fulfilled' %}
+                            <input type="hidden" name="status" value="Fulfilled">
+                            <button type="submit" class="btn btn-primary btn-block">&#10003; Mark Request Fulfilled</button>
+                        {% else %}
+                            <input type="hidden" name="status" value="Pending">
+                            <button type="submit" class="btn btn-outline-red btn-block">Reopen Blood Request</button>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+
+            <!-- Direct Donor Offers Received -->
+            <div class="section-spacer">
+                <div class="section-header-row">
+                    <div>
+                        <span class="section-eyebrow">Direct Donor Responses</span>
+                        <h2>Donors Who Offered to Donate ({{ donor_offers|length }})</h2>
+                    </div>
+                </div>
+
+                {% if donor_offers %}
+                    <div class="cards-grid cards-grid-2">
+                        {% for offer in donor_offers %}
+                            <article class="request-card">
+                                <div class="request-card-top">
+                                    <span class="request-code">{{ offer.reference_code }}</span>
+                                    <span class="status-pill status-{{ offer.status.split()[0]|lower }}">{{ offer.status }}</span>
+                                </div>
+                                <div class="request-card-body">
+                                    <h3>{{ offer.requester_name }}</h3>
+                                    <p class="location-line">&#128205; {{ offer.hospital_or_city }}</p>
+                                    <div class="request-details-mini">
+                                        <span class="direct-contact-line">
+                                            <strong>Donor Phone:</strong>
+                                            <a href="tel:{{ offer.requester_phone }}" class="direct-link">{{ offer.requester_phone }}</a>
+                                            <button type="button" class="copy-chip" data-copy="{{ offer.requester_phone }}">Copy</button>
+                                        </span>
+                                        {% if offer.requester_email %}
+                                            <span><strong>Email:</strong> {{ offer.requester_email }}</span>
+                                        {% endif %}
+                                        <span><strong>Message:</strong> {{ offer.message }}</span>
+                                        <span><strong>Chat Messages:</strong> {{ offer.message_count }}</span>
+                                    </div>
+                                </div>
+                                <div class="request-card-footer">
+                                    <div class="direct-action-row">
+                                        <a href="tel:{{ offer.requester_phone }}" class="btn btn-primary btn-sm">&#128222; Call Donor</a>
+                                        <a href="https://wa.me/91{{ offer.requester_phone }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                                        <a href="{{ url_for('direct_connect_room', reference_code=offer.reference_code) }}" class="btn btn-outline-red btn-sm">Open Direct Chat</a>
+                                    </div>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <h3>No donor offers logged on this request yet</h3>
+                        <p>Donors can also call you directly, or you can directly reach out to compatible available donors listed below!</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Compatible Available Donors Nearby -->
+            <div class="section-spacer">
+                <div class="section-header-row">
+                    <div>
+                        <span class="section-eyebrow">Direct Donor Match for {{ blood_request.blood_group }}</span>
+                        <h2>Available Compatible Donors You Can Call Directly</h2>
+                    </div>
+                    <a href="{{ url_for('find_donors', blood_group=blood_request.blood_group, state=blood_request.state) }}" class="btn btn-outline">Search All Donors</a>
+                </div>
+
+                {% if compatible_donors %}
+                    <div class="cards-grid cards-grid-3">
+                        {% for donor in compatible_donors %}
+                            <article class="donor-card">
+                                <div class="donor-card-header">
+                                    <div class="blood-badge blood-badge-lg">{{ donor.blood_group }}</div>
+                                    <span class="availability-pill avail-yes"><span class="status-dot"></span>Available</span>
+                                </div>
+                                <div class="donor-card-body">
+                                    <h3>{{ donor.full_name }}</h3>
+                                    <p class="donor-location">&#128205; {{ donor.city_village }}, {{ donor.district }}, {{ donor.state }}</p>
+                                    <div class="donor-meta">
+                                        <span class="direct-contact-line">
+                                            <strong>Phone:</strong>
+                                            <a href="tel:{{ donor.mobile }}" class="direct-link">{{ donor.mobile }}</a>
+                                            <button type="button" class="copy-chip" data-copy="{{ donor.mobile }}">Copy</button>
+                                        </span>
+                                        <span><strong>Email:</strong> {{ donor.email }}</span>
+                                    </div>
+                                </div>
+                                <div class="donor-card-footer">
+                                    <div class="direct-action-row">
+                                        <a href="tel:{{ donor.mobile }}" class="btn btn-primary btn-sm">&#128222; Call</a>
+                                        <a href="https://wa.me/91{{ donor.mobile }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-red btn-sm open-connection-modal"
+                                            data-target-type="donor"
+                                            data-target-id="{{ donor.id }}"
+                                            data-target-label="Donor {{ donor.full_name }} ({{ donor.blood_group }} – {{ donor.city_village }}, {{ donor.district }})"
+                                        >
+                                            Chat
+                                        </button>
+                                    </div>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <h3>No matching available donors found right now</h3>
+                        <p>Check the Find Donors directory with broader location filters.</p>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

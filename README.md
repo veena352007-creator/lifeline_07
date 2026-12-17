@@ -2,7 +2,7 @@
 
 **BE 2nd-Year Engineering Community Project**
 
-LifeLine is a full-stack community web platform built with **Python Flask**, **SQLite**, **HTML5**, **CSS3**, and **JavaScript**. It connects voluntary blood donors with patients and hospitals in urgent need based on blood group and location—while protecting donor phone numbers and sensitive patient information from public exposure.
+LifeLine is a full-stack community web platform built with **Python Flask**, **SQLite**, **HTML5**, **CSS3**, and **JavaScript**. It connects voluntary blood donors directly with patients and hospitals in urgent need based on blood group and location—via direct phone calls, WhatsApp, email, peer-to-peer live chat, and self-service portals without admin mediation.
 
 > **Important Medical Disclaimer:** LifeLine is an assistance and coordination platform only. Actual blood donation and transfusion depend on hospital verification, licensed medical eligibility screening, and certified blood-bank compatibility testing.
 
@@ -28,7 +28,10 @@ LifeLine/
     ├── register_donor.html # Voluntary donor registration with age (>=18) & duplicate checks
     ├── find_donors.html    # Location & blood-group donor search (no private phones exposed)
     ├── request_blood.html  # Blood request submission generating a unique Request ID
-    ├── requests_dashboard.html # Active blood requests dashboard with Critical highlighting
+    ├── requests_dashboard.html # Active blood requests dashboard with direct contact & Critical alerts
+    ├── direct_connect.html # Peer-to-peer direct donor-patient chat & coordination room
+    ├── donor_portal.html   # Self-service donor portal (availability & direct patient messages)
+    ├── track_request.html  # Self-service patient request tracker (donor offers & fulfill status)
     ├── about.html          # Project mission, objectives, workflow, rural/urban benefits
     ├── contact.html        # Contact Us form connected to SQLite
     ├── admin_login.html    # Secure administrator login
@@ -41,11 +44,12 @@ LifeLine/
 
 1. **Home Page (`/`)**: Displays real database counts (registered donors, available donors, active requests, successful connections), emergency blood requests, blood donation awareness, and an interactive blood group compatibility chart.
 2. **Donor Registration (`/register-donor`)**: Validates all fields, enforces minimum age of 18, prevents duplicate mobile/email registrations, and saves to SQLite.
-3. **Find Blood Donors (`/find-donors`)**: Search by Blood Group, State, District, City/Village, and Availability with Search and Reset controls. Displays `"No matching donors found"` when empty.
-4. **Blood Request Form (`/request-blood`)**: Records hospital/patient blood needs, generates a unique ID (e.g., `LL-REQ-4821`), and saves to SQLite.
-5. **Blood Request Dashboard (`/requests`)**: Lists active requests sorted by emergency priority (`Critical`, `Urgent`, `Normal`), highlights Critical cases, and masks patient names while hiding phone numbers.
-6. **Privacy-Safe Contact Mechanism (`/connect-request`)**: Allows users to request safe contact with a donor or offer to donate for a blood request without exposing phone numbers or addresses publicly.
-7. **Admin Dashboard (`/admin/login`, `/admin/dashboard`)**: Password-hashed login (`werkzeug.security`), session protection, CSRF tokens on all POST forms, and full management for Blood Requests (Approve/Fulfill/Reject/Delete), Donors (Toggle Availability/Delete), Connection Requests, and Contact Messages.
+3. **Find Blood Donors (`/find-donors`)**: Search by Blood Group, State, District, City/Village, and Availability with direct Call, WhatsApp, Email, Copy Phone, and Direct Chat options. Displays `"No matching donors found"` when empty.
+4. **Blood Request Form (`/request-blood`)**: Records hospital/patient blood needs, generates a unique ID (e.g., `LL-REQ-4821`), and makes the request immediately live for direct donor contact.
+5. **Blood Request Dashboard (`/requests`)**: Lists active requests sorted by emergency priority (`Critical`, `Urgent`, `Normal`), highlights Critical cases, and provides direct Call, WhatsApp, and Direct Offer & Chat buttons.
+6. **Direct Donor–Patient Contact & Live Chat (`/connect-request`, `/direct-connect/<ref>`)**: Connects donors and patients immediately with zero admin approval, revealing direct contact cards and opening a live peer-to-peer chat room where either party can update status.
+7. **Self-Service Portals (`/donor-portal`, `/track-request`)**: Donors can manage their availability and reply to patient inquiries; patients can view direct donor offers, call nearby compatible donors, and mark requests `Fulfilled` themselves.
+8. **Admin Dashboard (`/admin/login`, `/admin/dashboard`)**: Password-hashed login (`werkzeug.security`), session protection, CSRF tokens on all POST forms, and site-level moderation for records and contact messages.
 8. **About Us (`/about`) & Contact Us (`/contact`)**: Complete project explanation, eligibility guidelines, and database-backed contact messaging.
 
 ---

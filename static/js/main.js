@@ -8,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
     initDistrictSuggestions();
     initCompatibilityChart();
     initSafeConnectionModal();
+    initCopyButtons();
+    initDirectChatRoom();
     initDonorRegistrationValidation();
     initBloodRequestValidation();
     initContactFormValidation();
@@ -123,7 +125,7 @@ function initCompatibilityChart() {
 }
 
 /* --------------------------------------------------------------------------
-   4. Privacy-Safe Connection Modal (AJAX + Fallback)
+   4. Direct Donor-Patient Connection Modal (AJAX + Immediate Contact Reveal)
    -------------------------------------------------------------------------- */
 function initSafeConnectionModal() {
     const modal = document.getElementById("connectionModal");
@@ -135,6 +137,7 @@ function initSafeConnectionModal() {
     const modalTitle = document.getElementById("modalTitle");
     const modalSubtitle = document.getElementById("modalSubtitle");
     const modalFeedback = document.getElementById("modalFeedback");
+    const modalDirectReveal = document.getElementById("modalDirectReveal");
     const targetTypeInput = document.getElementById("connTargetType");
     const targetIdInput = document.getElementById("connTargetId");
     const submitBtn = document.getElementById("submitConnectionBtn");
@@ -143,10 +146,14 @@ function initSafeConnectionModal() {
         targetTypeInput.value = targetType;
         targetIdInput.value = targetId;
         modalTitle.textContent =
-            targetType === "donor" ? "Request Safe Donor Contact" : "Offer to Donate Blood";
-        modalSubtitle.textContent = `Connecting safely regarding: ${targetLabel}. Private phone numbers are never exposed publicly.`;
+            targetType === "donor" ? "Direct Donor Message & Chat" : "Direct Donation Offer & Chat";
+        modalSubtitle.textContent = `Connecting directly regarding: ${targetLabel}. No admin approval required.`;
         modalFeedback.hidden = true;
         modalFeedback.className = "modal-feedback";
+        if (modalDirectReveal) {
+            modalDirectReveal.hidden = true;
+            modalDirectReveal.innerHTML = "";
+        }
         form.reset();
         targetTypeInput.value = targetType;
         targetIdInput.value = targetId;
@@ -180,6 +187,10 @@ function initSafeConnectionModal() {
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
         modalFeedback.hidden = true;
+        if (modalDirectReveal) {
+            modalDirectReveal.hidden = true;
+            modalDirectReveal.innerHTML = "";
+        }
 
         const formData = new FormData(form);
         const phone = (formData.get("requester_phone") || "").toString().replace(/[\s\-\(\)\+]/g, "");
@@ -189,7 +200,7 @@ function initSafeConnectionModal() {
         }
 
         submitBtn.disabled = true;
-        submitBtn.textContent = "Submitting...";
+        submitBtn.textContent = "Connecting...";
 
         try {
             const response = await fetch(form.action, {
@@ -202,6 +213,7 @@ function initSafeConnectionModal() {
             const data = await response.json();
             if (response.ok && data.success) {
                 showModalFeedback(data.message, "success");
+                renderDirectReveal(data);
                 form.reset();
             } else {
                 showModalFeedback(data.message || "Could not submit request. Please check your inputs.", "error");
@@ -210,7 +222,7 @@ function initSafeConnectionModal() {
             showModalFeedback("Network error occurred. Please try again.", "error");
         } finally {
             submitBtn.disabled = false;
-            submitBtn.textContent = "Send Safe Request";
+            submitBtn.textContent = "Connect Directly Now";
         }
     });
 
@@ -218,6 +230,197 @@ function initSafeConnectionModal() {
         modalFeedback.textContent = message;
         modalFeedback.className = `modal-feedback ${type}`;
         modalFeedback.hidden = false;
+    }
+
+    function renderDirectReveal(data) {
+        if (!modalDirectReveal || !data.target_contact) return;
+        const c = data.target_contact;
+        modalDirectReveal.innerHTML = "";
+
+        const heading = document.createElement("strong");
+        heading.textContent = `${c.role}: ${c.name} (${c.blood_group})`;
+        modalDirectReveal.appendChild(heading);
+
+        const loc = document.createElement("p");
+        loc.textContent = c.location || "";
+        modalDirectReveal.appendChild(loc);
+
+        const phoneLine = document.createElement("p");
+        phoneLine.textContent = `Direct Phone: ${c.phone}`;
+        modalDirectReveal.appendChild(phoneLine);
+
+        if (c.email) {
+            const emailLine = document.createElement("p");
+            emailLine.textContent = `Email: ${c.email}`;
+            modalDirectReveal.appendChild(emailLine);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "direct-action-row";
+
+        const callLink = document.createElement("a");
+        callLink.href = `tel:${c.phone}`;
+        callLink.className = "btn btn-primary btn-sm";
+        callLink.textContent = "Call Directly";
+        actions.appendChild(callLink);
+
+        const waLink = document.createElement("a");
+        waLink.href = `https://wa.me/91${c.phone}`;
+        waLink.target = "_blank";
+        waLink.rel = "noopener noreferrer";
+        waLink.className = "btn btn-whatsapp btn-sm";
+        waLink.textContent = "WhatsApp";
+        actions.appendChild(waLink);
+
+        if (data.direct_url) {
+            const chatLink = document.createElement("a");
+            chatLink.href = data.direct_url;
+            chatLink.className = "btn btn-outline-red btn-sm";
+            chatLink.textContent = "Open Direct Chat Room";
+            actions.appendChild(chatLink);
+        }
+
+        modalDirectReveal.appendChild(actions);
+        modalDirectReveal.hidden = false;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   4b. Copy Phone / Chat Link Buttons
+   -------------------------------------------------------------------------- */
+function initCopyButtons() {
+    document.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".copy-chip");
+        if (!btn) return;
+        const textToCopy = btn.getAttribute("data-copy");
+        if (!textToCopy) return;
+
+        const original = btn.textContent;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(textToCopy);
+            } else {
+                const temp = document.createElement("textarea");
+                temp.value = textToCopy;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand("copy");
+                temp.remove();
+            }
+            btn.textContent = "Copied!";
+            setTimeout(() => {
+                btn.textContent = original;
+            }, 1800);
+        } catch (err) {
+            btn.textContent = "Copy failed";
+            setTimeout(() => {
+                btn.textContent = original;
+            }, 1800);
+        }
+    });
+}
+
+/* --------------------------------------------------------------------------
+   4c. Live Peer-to-Peer Direct Chat Room
+   -------------------------------------------------------------------------- */
+function initDirectChatRoom() {
+    const panel = document.getElementById("directChatPanel");
+    const chatForm = document.getElementById("directChatForm");
+    const thread = document.getElementById("chatThread");
+    if (!panel || !chatForm || !thread) return;
+
+    const apiUrl = panel.getAttribute("data-api-url");
+    const messageInput = document.getElementById("chatMessageInput");
+    const sendBtn = document.getElementById("chatSendBtn");
+    const statusBadge = document.getElementById("roomStatusBadge");
+
+    const renderMessages = (messages) => {
+        thread.innerHTML = "";
+        if (!messages || messages.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "chat-empty";
+            empty.textContent = "No messages yet. Start coordinating directly below!";
+            thread.appendChild(empty);
+            return;
+        }
+        messages.forEach((msg) => {
+            const bubble = document.createElement("div");
+            bubble.className = `chat-bubble chat-${msg.sender_role === "donor" ? "donor" : "patient"}`;
+
+            const meta = document.createElement("div");
+            meta.className = "chat-bubble-meta";
+
+            const nameEl = document.createElement("strong");
+            nameEl.textContent = msg.sender_name;
+            meta.appendChild(nameEl);
+
+            const roleEl = document.createElement("span");
+            roleEl.className = "chat-role-tag";
+            roleEl.textContent = msg.sender_role === "donor" ? "Donor" : "Patient / Attendant";
+            meta.appendChild(roleEl);
+
+            const timeEl = document.createElement("span");
+            timeEl.className = "chat-time";
+            timeEl.textContent = msg.created_at;
+            meta.appendChild(timeEl);
+
+            const textEl = document.createElement("p");
+            textEl.className = "chat-text";
+            textEl.textContent = msg.message;
+
+            bubble.appendChild(meta);
+            bubble.appendChild(textEl);
+            thread.appendChild(bubble);
+        });
+        thread.scrollTop = thread.scrollHeight;
+    };
+
+    thread.scrollTop = thread.scrollHeight;
+
+    chatForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const formData = new FormData(chatForm);
+        const msgVal = (formData.get("message") || "").toString().trim();
+        if (msgVal.length < 2) return;
+
+        sendBtn.disabled = true;
+        sendBtn.textContent = "Sending...";
+        try {
+            const resp = await fetch(chatForm.action, {
+                method: "POST",
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                body: formData,
+            });
+            const data = await resp.json();
+            if (resp.ok && data.success) {
+                renderMessages(data.messages);
+                if (messageInput) messageInput.value = "";
+            }
+        } catch (err) {
+            // Fallback to normal form submit on unexpected network failure
+            chatForm.submit();
+        } finally {
+            sendBtn.disabled = false;
+            sendBtn.textContent = "Send";
+        }
+    });
+
+    if (apiUrl) {
+        setInterval(async () => {
+            try {
+                const resp = await fetch(apiUrl);
+                if (!resp.ok) return;
+                const data = await resp.json();
+                if (data.success) {
+                    renderMessages(data.messages);
+                    if (statusBadge && data.status) {
+                        statusBadge.textContent = data.status;
+                    }
+                }
+            } catch (err) {
+                // Silent retry on next interval
+            }
+        }, 5000);
     }
 }
 

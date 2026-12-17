@@ -28,6 +28,7 @@ from werkzeug.security import check_password_hash
 from database import (
     AVAILABILITY_OPTIONS,
     BLOOD_GROUPS,
+    CONNECTION_STATUSES,
     EMERGENCY_LEVELS,
     REQUEST_STATUSES,
     get_db_connection,
@@ -126,6 +127,7 @@ def inject_globals():
         "csrf_token": get_csrf_token,
         "blood_groups": BLOOD_GROUPS,
         "emergency_levels": EMERGENCY_LEVELS,
+        "connection_statuses": CONNECTION_STATUSES,
         "states_list": INDIAN_STATES,
         "current_year": datetime.now().year,
     }
@@ -223,15 +225,18 @@ def index():
         "SELECT COUNT(*) FROM blood_requests WHERE status = 'Fulfilled'"
     ).fetchone()[0]
     connected_links = conn.execute(
-        "SELECT COUNT(*) FROM connection_requests WHERE status = 'Connected'"
+        """
+        SELECT COUNT(*) FROM connection_requests
+        WHERE status IN ('Connected', 'Direct Connected', 'Donor En Route', 'Donation Completed')
+        """
     ).fetchone()[0]
     successful_connections = fulfilled_requests + connected_links
 
     emergency_requests = conn.execute(
         """
         SELECT id, request_code, patient_name, blood_group, hospital_name,
-               state, district, city, units_required, emergency_level,
-               required_date, status, created_at
+               state, district, city, units_required, contact_number,
+               emergency_level, required_date, additional_info, status, created_at
         FROM blood_requests
         WHERE status IN ('Pending', 'Approved')
         ORDER BY
@@ -342,7 +347,7 @@ def register_donor():
                 )
             else:
                 try:
-                    conn.execute(
+                    cursor = conn.execute(
                         """
                         INSERT INTO donors (
                             full_name, age, gender, mobile, email, blood_group,
@@ -363,13 +368,16 @@ def register_donor():
                             form_data["availability_status"],
                         ),
                     )
+                    new_donor_id = cursor.lastrowid
                     conn.commit()
                     conn.close()
+                    session["donor_id"] = new_donor_id
+                    session["donor_name"] = form_data["full_name"]
                     flash(
-                        f"Thank you, {form_data['full_name']}! Your donor profile ({form_data['blood_group']}) has been registered successfully.",
+                        f"Thank you, {form_data['full_name']}! Your donor profile ({form_data['blood_group']}) is now live for direct contact, and you are signed into your Donor Portal.",
                         "success",
                     )
-                    return redirect(url_for("register_donor"))
+                    return redirect(url_for("donor_portal"))
                 except sqlite3.IntegrityError:
                     conn.close()
                     errors.append("Duplicate registration detected. Mobile or email already exists.")
@@ -382,7 +390,7 @@ def register_donor():
 
 @app.route("/find-donors")
 def find_donors():
-    """Find Blood Donors search page. Never exposes donor phone numbers or emails."""
+    """Find Blood Donors search page with direct donor contact options (no admin mediation)."""
     blood_group = clean_text(request.args.get("blood_group"), 5)
     state = clean_text(request.args.get("state"), 80)
     district = clean_text(request.args.get("district"), 80)
@@ -390,7 +398,7 @@ def find_donors():
     availability = clean_text(request.args.get("availability"), 20)
 
     query = """
-        SELECT id, full_name, blood_group, state, district, city_village,
+        SELECT id, full_name, mobile, email, blood_group, state, district, city_village,
                availability_status, last_donation_date, created_at
         FROM donors
         WHERE 1 = 1
@@ -449,8 +457,9 @@ def find_donors():
 @app.route("/connect-request", methods=["POST"])
 def create_connection_request():
     """
-    Safe contact mechanism connecting acceptors and donors without exposing
-    private phone numbers, emails, or sensitive patient details publicly.
+    Direct donor-patient contact & instant messaging workflow without admin involvement.
+    Immediately connects both parties, logs the initial direct message, and opens a
+    peer-to-peer coordination thread.
     """
     is_ajax = request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
@@ -502,9 +511,17 @@ def create_connection_request():
     conn = get_db_connection()
     donor_id = None
     blood_request_id = None
+    target_contact = {}
+    sender_role = "patient"
 
     if target_type == "donor":
-        donor = conn.execute("SELECT id FROM donors WHERE id = ?", (target_id,)).fetchone()
+        donor = conn.execute(
+            """
+            SELECT id, full_name, mobile, email, blood_group, city_village, district, state
+            FROM donors WHERE id = ?
+            """,
+            (target_id,),
+        ).fetchone()
         if not donor:
             conn.close()
             msg = "Selected donor record could not be found."
@@ -513,9 +530,23 @@ def create_connection_request():
             flash(msg, "error")
             return redirect(url_for("find_donors"))
         donor_id = target_id
+        sender_role = "patient"
+        target_contact = {
+            "role": "Donor",
+            "name": donor["full_name"],
+            "phone": donor["mobile"],
+            "email": donor["email"],
+            "blood_group": donor["blood_group"],
+            "location": f"{donor['city_village']}, {donor['district']}, {donor['state']}",
+        }
     else:
         req_row = conn.execute(
-            "SELECT id FROM blood_requests WHERE id = ?", (target_id,)
+            """
+            SELECT id, request_code, patient_name, blood_group, hospital_name,
+                   city, district, state, contact_number
+            FROM blood_requests WHERE id = ?
+            """,
+            (target_id,),
         ).fetchone()
         if not req_row:
             conn.close()
@@ -525,15 +556,24 @@ def create_connection_request():
             flash(msg, "error")
             return redirect(url_for("requests_dashboard"))
         blood_request_id = target_id
+        sender_role = "donor"
+        target_contact = {
+            "role": f"Patient / Attendant ({req_row['request_code']})",
+            "name": req_row["patient_name"],
+            "phone": req_row["contact_number"],
+            "email": "",
+            "blood_group": req_row["blood_group"],
+            "location": f"{req_row['hospital_name']}, {req_row['city']}, {req_row['district']}",
+        }
 
     ref_code = generate_unique_code(conn, "connection_requests", "reference_code", "LL-CON")
-    conn.execute(
+    cursor = conn.execute(
         """
         INSERT INTO connection_requests (
             reference_code, target_type, donor_id, blood_request_id,
             requester_name, requester_phone, requester_email,
             hospital_or_city, message, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Review')
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Direct Connected')
         """,
         (
             ref_code,
@@ -547,25 +587,35 @@ def create_connection_request():
             message,
         ),
     )
+    connection_id = cursor.lastrowid
+    conn.execute(
+        """
+        INSERT INTO direct_messages (connection_id, sender_role, sender_name, message)
+        VALUES (?, ?, ?, ?)
+        """,
+        (connection_id, sender_role, requester_name, message),
+    )
     conn.commit()
     conn.close()
 
+    direct_url = url_for("direct_connect_room", reference_code=ref_code)
     success_msg = (
-        f"Safe connection request submitted (Reference: {ref_code}). "
-        "To protect privacy, personal phone numbers are never shared publicly; "
-        "a LifeLine coordinator will mediate verification with the hospital/blood bank."
+        f"Direct connection active (Reference: {ref_code})! "
+        "No admin approval required—contact directly below or open the live chat room."
     )
     if is_ajax:
         return jsonify(
             {
                 "success": True,
                 "reference_code": ref_code,
+                "direct_url": direct_url,
+                "target_contact": target_contact,
                 "message": success_msg,
             }
         )
 
     flash(success_msg, "success")
-    return redirect(request.referrer or url_for("find_donors"))
+    return redirect(direct_url)
 
 
 @app.route("/request-blood", methods=["GET", "POST"])
@@ -632,7 +682,7 @@ def request_blood():
         if not errors:
             conn = get_db_connection()
             request_code = generate_unique_code(conn, "blood_requests", "request_code", "LL-REQ")
-            conn.execute(
+            cursor = conn.execute(
                 """
                 INSERT INTO blood_requests (
                     request_code, patient_name, blood_group, hospital_name,
@@ -655,8 +705,12 @@ def request_blood():
                     form_data["additional_info"],
                 ),
             )
+            new_req_id = cursor.lastrowid
             conn.commit()
             conn.close()
+
+            session["tracked_request_id"] = new_req_id
+            session["tracked_request_code"] = request_code
 
             created_request = {
                 "request_code": request_code,
@@ -669,7 +723,7 @@ def request_blood():
             }
             form_data = {}
             flash(
-                f"Blood request submitted successfully! Your unique Blood Request ID is {request_code}.",
+                f"Blood request submitted! Your Request ID is {request_code} and is immediately visible to donors for direct contact.",
                 "success",
             )
         else:
@@ -686,7 +740,7 @@ def request_blood():
 
 @app.route("/requests")
 def requests_dashboard():
-    """Public Blood Request Dashboard displaying active requests with masked patient info."""
+    """Public Blood Request Dashboard displaying active requests with direct contact details."""
     blood_group = clean_text(request.args.get("blood_group"), 5)
     emergency_level = clean_text(request.args.get("emergency_level"), 20)
     location = clean_text(request.args.get("location"), 100)
@@ -694,8 +748,8 @@ def requests_dashboard():
 
     query = """
         SELECT id, request_code, patient_name, blood_group, hospital_name,
-               state, district, city, units_required, emergency_level,
-               required_date, status, created_at
+               state, district, city, units_required, contact_number,
+               emergency_level, required_date, additional_info, status, created_at
         FROM blood_requests
         WHERE 1 = 1
     """
@@ -757,6 +811,478 @@ def requests_dashboard():
         filters=filters,
         critical_count=critical_count,
     )
+
+
+# ---------------------------------------------------------------------------
+# Direct Donor-Patient Chat Room & Self-Service Portals (No Admin Needed)
+# ---------------------------------------------------------------------------
+
+def fetch_connection_details(conn, reference_code):
+    """Fetch full direct connection record with joined donor and blood request details."""
+    return conn.execute(
+        """
+        SELECT c.*,
+               d.full_name AS donor_name,
+               d.mobile AS donor_mobile,
+               d.email AS donor_email,
+               d.blood_group AS donor_blood_group,
+               d.city_village AS donor_city,
+               d.district AS donor_district,
+               d.state AS donor_state,
+               d.availability_status AS donor_availability,
+               r.request_code AS target_request_code,
+               r.patient_name AS target_patient_name,
+               r.blood_group AS target_blood_group,
+               r.hospital_name AS target_hospital_name,
+               r.city AS target_city,
+               r.district AS target_district,
+               r.state AS target_state,
+               r.contact_number AS target_contact_number,
+               r.emergency_level AS target_emergency_level,
+               r.units_required AS target_units_required,
+               r.required_date AS target_required_date,
+               r.status AS target_request_status
+        FROM connection_requests c
+        LEFT JOIN donors d ON c.donor_id = d.id
+        LEFT JOIN blood_requests r ON c.blood_request_id = r.id
+        WHERE UPPER(c.reference_code) = UPPER(?)
+        """,
+        (reference_code,),
+    ).fetchone()
+
+
+@app.route("/direct-connect/<reference_code>", methods=["GET", "POST"])
+def direct_connect_room(reference_code):
+    """Peer-to-peer direct contact and chat room between donor and patient without admin."""
+    ref = clean_text(reference_code, 30).upper()
+    conn = get_db_connection()
+    connection = fetch_connection_details(conn, ref)
+
+    if not connection:
+        conn.close()
+        flash("Direct connection thread could not be found.", "error")
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        is_ajax = request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        if not validate_csrf():
+            msg = "Security token expired or invalid. Please refresh and try again."
+            if is_ajax:
+                return jsonify({"success": False, "message": msg}), 400
+            flash(msg, "error")
+            return redirect(url_for("direct_connect_room", reference_code=ref))
+
+        payload = request.get_json(silent=True) if request.is_json else request.form
+        sender_role = clean_text(payload.get("sender_role"), 15).lower()
+        sender_name = clean_text(payload.get("sender_name"), 100)
+        message_text = clean_text(payload.get("message"), 600)
+
+        if sender_role not in ("donor", "patient"):
+            err = "Please select whether you are replying as Donor or Patient."
+            if is_ajax:
+                return jsonify({"success": False, "message": err}), 400
+            flash(err, "error")
+            return redirect(url_for("direct_connect_room", reference_code=ref))
+
+        if len(sender_name) < 2:
+            if sender_role == "donor":
+                sender_name = (
+                    connection["donor_name"]
+                    if connection["target_type"] == "donor"
+                    else connection["requester_name"]
+                )
+            else:
+                sender_name = (
+                    connection["requester_name"]
+                    if connection["target_type"] == "donor"
+                    else connection["target_patient_name"]
+                )
+
+        if len(message_text) < 2:
+            err = "Please type a message before sending."
+            if is_ajax:
+                return jsonify({"success": False, "message": err}), 400
+            flash(err, "error")
+            return redirect(url_for("direct_connect_room", reference_code=ref))
+
+        conn.execute(
+            """
+            INSERT INTO direct_messages (connection_id, sender_role, sender_name, message)
+            VALUES (?, ?, ?, ?)
+            """,
+            (connection["id"], sender_role, sender_name, message_text),
+        )
+        conn.commit()
+        messages = conn.execute(
+            """
+            SELECT id, sender_role, sender_name, message, created_at
+            FROM direct_messages
+            WHERE connection_id = ?
+            ORDER BY id ASC
+            """,
+            (connection["id"],),
+        ).fetchall()
+        conn.close()
+
+        if is_ajax:
+            return jsonify(
+                {
+                    "success": True,
+                    "messages": [dict(m) for m in messages],
+                }
+            )
+        flash("Direct message sent.", "success")
+        return redirect(url_for("direct_connect_room", reference_code=ref))
+
+    messages = conn.execute(
+        """
+        SELECT id, sender_role, sender_name, message, created_at
+        FROM direct_messages
+        WHERE connection_id = ?
+        ORDER BY id ASC
+        """,
+        (connection["id"],),
+    ).fetchall()
+    conn.close()
+
+    # Determine default role & name based on active session if available
+    default_role = "patient"
+    default_name = ""
+    if session.get("donor_id") and (
+        connection["donor_id"] == session.get("donor_id")
+        or connection["target_type"] == "blood_request"
+    ):
+        default_role = "donor"
+        default_name = session.get("donor_name", "")
+    elif session.get("tracked_request_id") and connection["blood_request_id"] == session.get("tracked_request_id"):
+        default_role = "patient"
+
+    return render_template(
+        "direct_connect.html",
+        connection=connection,
+        messages=messages,
+        default_role=default_role,
+        default_name=default_name,
+    )
+
+
+@app.route("/api/direct-connect/<reference_code>/messages")
+def api_direct_connect_messages(reference_code):
+    """Return direct chat messages as JSON for live updates."""
+    ref = clean_text(reference_code, 30).upper()
+    conn = get_db_connection()
+    row = conn.execute(
+        "SELECT id, status FROM connection_requests WHERE UPPER(reference_code) = UPPER(?)",
+        (ref,),
+    ).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"success": False, "messages": []}), 404
+
+    messages = conn.execute(
+        """
+        SELECT id, sender_role, sender_name, message, created_at
+        FROM direct_messages
+        WHERE connection_id = ?
+        ORDER BY id ASC
+        """,
+        (row["id"],),
+    ).fetchall()
+    conn.close()
+    return jsonify(
+        {
+            "success": True,
+            "status": row["status"],
+            "messages": [dict(m) for m in messages],
+        }
+    )
+
+
+@app.route("/direct-connect/<reference_code>/status", methods=["POST"])
+def direct_connect_update_status(reference_code):
+    """Allow donor or patient to update connection status directly without admin."""
+    if not validate_csrf():
+        flash("Security token expired or invalid. Please refresh and try again.", "error")
+        return redirect(url_for("direct_connect_room", reference_code=reference_code))
+
+    ref = clean_text(reference_code, 30).upper()
+    new_status = clean_text(request.form.get("status"), 30)
+    if new_status not in CONNECTION_STATUSES:
+        flash("Invalid connection status selected.", "error")
+        return redirect(url_for("direct_connect_room", reference_code=ref))
+
+    conn = get_db_connection()
+    conn.execute(
+        "UPDATE connection_requests SET status = ? WHERE UPPER(reference_code) = UPPER(?)",
+        (new_status, ref),
+    )
+    conn.commit()
+    conn.close()
+    flash(f"Direct connection status updated to '{new_status}'.", "success")
+    return redirect(url_for("direct_connect_room", reference_code=ref))
+
+
+@app.route("/donor-portal", methods=["GET", "POST"])
+def donor_portal():
+    """Self-service Donor Portal to view direct patient requests and manage availability."""
+    if request.method == "POST":
+        if not validate_csrf():
+            flash("Security token expired or invalid. Please try again.", "error")
+            return redirect(url_for("donor_portal"))
+
+        mobile = normalize_phone(request.form.get("mobile"))
+        email = clean_text(request.form.get("email"), 120).lower()
+
+        if not mobile or not is_valid_email(email):
+            flash("Please enter both your registered 10-digit mobile number and email address.", "error")
+            return render_template("donor_portal.html", donor=None)
+
+        conn = get_db_connection()
+        donor = conn.execute(
+            "SELECT * FROM donors WHERE mobile = ? AND LOWER(email) = ?",
+            (mobile, email),
+        ).fetchone()
+        conn.close()
+
+        if not donor:
+            flash("No donor profile found matching that mobile number and email.", "error")
+            return render_template("donor_portal.html", donor=None)
+
+        session["donor_id"] = donor["id"]
+        session["donor_name"] = donor["full_name"]
+        flash(f"Welcome back, {donor['full_name']}!", "success")
+        return redirect(url_for("donor_portal"))
+
+    donor = None
+    direct_requests = []
+    matching_blood_requests = []
+
+    if session.get("donor_id"):
+        conn = get_db_connection()
+        donor = conn.execute(
+            "SELECT * FROM donors WHERE id = ?", (session["donor_id"],)
+        ).fetchone()
+        if not donor:
+            session.pop("donor_id", None)
+            session.pop("donor_name", None)
+        else:
+            direct_requests = conn.execute(
+                """
+                SELECT c.*,
+                       (SELECT COUNT(*) FROM direct_messages dm WHERE dm.connection_id = c.id) AS message_count
+                FROM connection_requests c
+                WHERE c.donor_id = ?
+                ORDER BY c.id DESC
+                """,
+                (donor["id"],),
+            ).fetchall()
+
+            # Blood requests this donor's blood group can donate to
+            compat_targets = COMPATIBILITY_CHART.get(donor["blood_group"], {}).get(
+                "donate_to", [donor["blood_group"]]
+            )
+            placeholders = ",".join("?" for _ in compat_targets)
+            matching_blood_requests = conn.execute(
+                f"""
+                SELECT id, request_code, patient_name, blood_group, hospital_name,
+                       state, district, city, units_required, contact_number,
+                       emergency_level, required_date, additional_info, status
+                FROM blood_requests
+                WHERE status IN ('Pending', 'Approved')
+                  AND blood_group IN ({placeholders})
+                ORDER BY
+                    CASE WHEN LOWER(state) = LOWER(?) THEN 0 ELSE 1 END,
+                    CASE emergency_level WHEN 'Critical' THEN 1 WHEN 'Urgent' THEN 2 ELSE 3 END,
+                    id DESC
+                LIMIT 12
+                """,
+                (*compat_targets, donor["state"]),
+            ).fetchall()
+        conn.close()
+
+    return render_template(
+        "donor_portal.html",
+        donor=donor,
+        direct_requests=direct_requests,
+        matching_blood_requests=matching_blood_requests,
+    )
+
+
+@app.route("/donor-portal/profile", methods=["POST"])
+def donor_portal_update_profile():
+    """Allow donor to update availability status and last donation date without admin."""
+    if not session.get("donor_id"):
+        flash("Please sign in to your Donor Portal first.", "warning")
+        return redirect(url_for("donor_portal"))
+    if not validate_csrf():
+        flash("Invalid security token.", "error")
+        return redirect(url_for("donor_portal"))
+
+    availability = clean_text(request.form.get("availability_status"), 20)
+    last_donation = clean_text(request.form.get("last_donation_date"), 20)
+
+    if availability not in AVAILABILITY_OPTIONS:
+        flash("Invalid availability status.", "error")
+        return redirect(url_for("donor_portal"))
+
+    if last_donation:
+        try:
+            parsed = datetime.strptime(last_donation, "%Y-%m-%d").date()
+            if parsed > date.today():
+                flash("Last donation date cannot be in the future.", "error")
+                return redirect(url_for("donor_portal"))
+        except ValueError:
+            flash("Invalid last donation date.", "error")
+            return redirect(url_for("donor_portal"))
+
+    conn = get_db_connection()
+    conn.execute(
+        """
+        UPDATE donors
+        SET availability_status = ?, last_donation_date = ?
+        WHERE id = ?
+        """,
+        (availability, last_donation, session["donor_id"]),
+    )
+    conn.commit()
+    conn.close()
+    flash("Your donor availability and donation date have been updated.", "success")
+    return redirect(url_for("donor_portal"))
+
+
+@app.route("/donor-portal/logout", methods=["POST"])
+def donor_portal_logout():
+    """Sign out of the donor self-service session."""
+    if not validate_csrf():
+        abort(400)
+    session.pop("donor_id", None)
+    session.pop("donor_name", None)
+    flash("Signed out of Donor Portal.", "success")
+    return redirect(url_for("donor_portal"))
+
+
+@app.route("/track-request", methods=["GET", "POST"])
+def track_request():
+    """Self-service Patient Request Tracker to view direct donor offers and fulfill requests."""
+    if request.method == "POST":
+        if not validate_csrf():
+            flash("Security token expired or invalid. Please try again.", "error")
+            return redirect(url_for("track_request"))
+
+        request_code = clean_text(request.form.get("request_code"), 30).upper()
+        contact_number = normalize_phone(request.form.get("contact_number"))
+
+        if not request_code or not contact_number:
+            flash("Please enter both your Blood Request ID and 10-digit contact number.", "error")
+            return render_template("track_request.html", blood_request=None)
+
+        conn = get_db_connection()
+        req_row = conn.execute(
+            """
+            SELECT * FROM blood_requests
+            WHERE UPPER(request_code) = ? AND contact_number = ?
+            """,
+            (request_code, contact_number),
+        ).fetchone()
+        conn.close()
+
+        if not req_row:
+            flash("No blood request matched that Request ID and contact number.", "error")
+            return render_template("track_request.html", blood_request=None)
+
+        session["tracked_request_id"] = req_row["id"]
+        session["tracked_request_code"] = req_row["request_code"]
+        flash(f"Loaded blood request {req_row['request_code']}.", "success")
+        return redirect(url_for("track_request"))
+
+    blood_request = None
+    donor_offers = []
+    compatible_donors = []
+
+    if session.get("tracked_request_id"):
+        conn = get_db_connection()
+        blood_request = conn.execute(
+            "SELECT * FROM blood_requests WHERE id = ?", (session["tracked_request_id"],)
+        ).fetchone()
+        if not blood_request:
+            session.pop("tracked_request_id", None)
+            session.pop("tracked_request_code", None)
+        else:
+            donor_offers = conn.execute(
+                """
+                SELECT c.*,
+                       (SELECT COUNT(*) FROM direct_messages dm WHERE dm.connection_id = c.id) AS message_count
+                FROM connection_requests c
+                WHERE c.blood_request_id = ?
+                ORDER BY c.id DESC
+                """,
+                (blood_request["id"],),
+            ).fetchall()
+
+            compat_sources = COMPATIBILITY_CHART.get(blood_request["blood_group"], {}).get(
+                "receive_from", [blood_request["blood_group"]]
+            )
+            placeholders = ",".join("?" for _ in compat_sources)
+            compatible_donors = conn.execute(
+                f"""
+                SELECT id, full_name, mobile, email, blood_group, state, district,
+                       city_village, availability_status, last_donation_date
+                FROM donors
+                WHERE availability_status = 'Available'
+                  AND blood_group IN ({placeholders})
+                ORDER BY
+                    CASE WHEN LOWER(state) = LOWER(?) THEN 0 ELSE 1 END,
+                    CASE WHEN LOWER(district) = LOWER(?) THEN 0 ELSE 1 END,
+                    id DESC
+                LIMIT 12
+                """,
+                (*compat_sources, blood_request["state"], blood_request["district"]),
+            ).fetchall()
+        conn.close()
+
+    return render_template(
+        "track_request.html",
+        blood_request=blood_request,
+        donor_offers=donor_offers,
+        compatible_donors=compatible_donors,
+    )
+
+
+@app.route("/track-request/status", methods=["POST"])
+def track_request_update_status():
+    """Allow patient/attendant to mark their request Fulfilled or Active without admin."""
+    if not session.get("tracked_request_id"):
+        flash("Please open your blood request first.", "warning")
+        return redirect(url_for("track_request"))
+    if not validate_csrf():
+        flash("Invalid security token.", "error")
+        return redirect(url_for("track_request"))
+
+    new_status = clean_text(request.form.get("status"), 20)
+    if new_status not in ("Pending", "Fulfilled"):
+        flash("Invalid status option.", "error")
+        return redirect(url_for("track_request"))
+
+    conn = get_db_connection()
+    conn.execute(
+        "UPDATE blood_requests SET status = ? WHERE id = ?",
+        (new_status, session["tracked_request_id"]),
+    )
+    conn.commit()
+    conn.close()
+    flash(f"Blood request status updated to '{new_status}'.", "success")
+    return redirect(url_for("track_request"))
+
+
+@app.route("/track-request/logout", methods=["POST"])
+def track_request_logout():
+    """Clear the tracked blood request from the current session."""
+    if not validate_csrf():
+        abort(400)
+    session.pop("tracked_request_id", None)
+    session.pop("tracked_request_code", None)
+    flash("Closed request tracker session.", "success")
+    return redirect(url_for("track_request"))
 
 
 @app.route("/about")
@@ -922,7 +1448,11 @@ def admin_dashboard():
             if r["emergency_level"] == "Critical" and r["status"] in ("Pending", "Approved")
         ),
         "fulfilled_requests": sum(1 for r in blood_requests if r["status"] == "Fulfilled"),
-        "pending_connections": sum(1 for c in connections if c["status"] == "Pending Review"),
+        "active_direct_connections": sum(
+            1
+            for c in connections
+            if c["status"] in ("Direct Connected", "Donor En Route", "Connected")
+        ),
         "unread_messages": sum(1 for m in messages if m["status"] == "Unread"),
     }
 
@@ -1037,7 +1567,8 @@ def admin_update_connection_status(conn_id):
         return redirect(url_for("admin_dashboard"))
 
     new_status = clean_text(request.form.get("status"), 30)
-    if new_status not in ("Pending Review", "Connected", "Closed"):
+    allowed_statuses = set(CONNECTION_STATUSES) | {"Pending Review", "Connected"}
+    if new_status not in allowed_statuses:
         flash("Invalid connection status.", "error")
         return redirect(url_for("admin_dashboard"))
 

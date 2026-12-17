@@ -48,15 +48,17 @@
 
             <nav class="nav-links" id="navMenu" aria-label="Main navigation">
                 <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">Home</a>
-                <a href="{{ url_for('register_donor') }}" class="nav-link {% if request.endpoint == 'register_donor' %}active{% endif %}">Register as Donor</a>
+                <a href="{{ url_for('register_donor') }}" class="nav-link {% if request.endpoint == 'register_donor' %}active{% endif %}">Register Donor</a>
                 <a href="{{ url_for('find_donors') }}" class="nav-link {% if request.endpoint == 'find_donors' %}active{% endif %}">Find Donors</a>
                 <a href="{{ url_for('request_blood') }}" class="nav-link {% if request.endpoint == 'request_blood' %}active{% endif %}">Request Blood</a>
-                <a href="{{ url_for('requests_dashboard') }}" class="nav-link {% if request.endpoint == 'requests_dashboard' %}active{% endif %}">Blood Requests</a>
-                <a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">About Us</a>
+                <a href="{{ url_for('requests_dashboard') }}" class="nav-link {% if request.endpoint == 'requests_dashboard' %}active{% endif %}">Requests</a>
+                <a href="{{ url_for('donor_portal') }}" class="nav-link {% if request.endpoint == 'donor_portal' %}active{% endif %}">Donor Portal</a>
+                <a href="{{ url_for('track_request') }}" class="nav-link {% if request.endpoint == 'track_request' %}active{% endif %}">Track Request</a>
+                <a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">About</a>
                 <a href="{{ url_for('contact') }}" class="nav-link {% if request.endpoint == 'contact' %}active{% endif %}">Contact</a>
 
                 {% if session.get('admin_id') %}
-                    <a href="{{ url_for('admin_dashboard') }}" class="nav-admin-btn active">Admin Panel</a>
+                    <a href="{{ url_for('admin_dashboard') }}" class="nav-admin-btn active">Admin</a>
                 {% else %}
                     <a href="{{ url_for('admin_login') }}" class="nav-admin-btn">Admin</a>
                 {% endif %}
@@ -86,20 +88,21 @@
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Safe Contact / Connection Modal (Protects Donor & Patient Privacy) -->
+    <!-- Direct Contact / Instant Donor-Patient Connection Modal -->
     <div class="modal-backdrop" id="connectionModal" hidden>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
             <div class="modal-header">
                 <div>
-                    <span class="badge badge-soft-red">Privacy-Protected Connection</span>
-                    <h3 id="modalTitle">Request Safe Contact</h3>
+                    <span class="badge badge-soft-red">Direct Donor–Patient Connect • No Admin Delay</span>
+                    <h3 id="modalTitle">Direct Contact &amp; Message</h3>
                 </div>
                 <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close modal">&times;</button>
             </div>
             <p class="modal-subtitle" id="modalSubtitle">
-                To protect privacy, phone numbers and addresses are never displayed publicly. Submit your verified details below and a coordinator will help bridge the connection.
+                Send your contact details and message directly—no admin approval required. You will also get an instant peer-to-peer chat link.
             </p>
             <div id="modalFeedback" class="modal-feedback" hidden></div>
+            <div id="modalDirectReveal" class="direct-reveal-box" hidden></div>
             <form id="connectionForm" method="POST" action="{{ url_for('create_connection_request') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="target_type" id="connTargetType" value="">
@@ -112,7 +115,7 @@
 
                 <div class="form-row-2">
                     <div class="form-group">
-                        <label for="connRequesterPhone">Contact Number (10 digits) <span class="required">*</span></label>
+                        <label for="connRequesterPhone">Your Direct Phone (10 digits) <span class="required">*</span></label>
                         <input type="tel" id="connRequesterPhone" name="requester_phone" required pattern="[0-9+\-\s]{10,15}" placeholder="e.g. 9876543210">
                     </div>
                     <div class="form-group">
@@ -122,18 +125,18 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="connHospitalCity">Hospital Name / City <span class="required">*</span></label>
+                    <label for="connHospitalCity">Hospital Name / Your City <span class="required">*</span></label>
                     <input type="text" id="connHospitalCity" name="hospital_or_city" required minlength="2" placeholder="e.g. City Hospital, Pune">
                 </div>
 
                 <div class="form-group">
-                    <label for="connMessage">Message / Verification Note <span class="required">*</span></label>
-                    <textarea id="connMessage" name="message" rows="3" required minlength="5" placeholder="Mention required blood group, hospital ward, or donation readiness..."></textarea>
+                    <label for="connMessage">Direct Message / Arrival Note <span class="required">*</span></label>
+                    <textarea id="connMessage" name="message" rows="3" required minlength="5" placeholder="Share required blood group, hospital ward, or when you can reach..."></textarea>
                 </div>
 
                 <div class="modal-actions">
-                    <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="submitConnectionBtn">Send Safe Request</button>
+                    <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
+                    <button type="submit" class="btn btn-primary" id="submitConnectionBtn">Connect Directly Now</button>
                 </div>
             </form>
         </div>
@@ -182,19 +185,20 @@
             </div>
 
             <div class="footer-col">
-                <h4>Resources &amp; Info</h4>
+                <h4>Resources &amp; Portals</h4>
                 <ul>
                     <li><a href="{{ url_for('requests_dashboard') }}">Blood Request Dashboard</a></li>
+                    <li><a href="{{ url_for('donor_portal') }}">Donor Self-Service Portal</a></li>
+                    <li><a href="{{ url_for('track_request') }}">Patient Request Tracker</a></li>
                     <li><a href="{{ url_for('about') }}">About &amp; Eligibility</a></li>
                     <li><a href="{{ url_for('contact') }}">Contact Us</a></li>
-                    <li><a href="{{ url_for('admin_login') }}">Admin Dashboard</a></li>
                 </ul>
             </div>
 
             <div class="footer-col">
-                <h4>Safety &amp; Privacy</h4>
+                <h4>Direct Coordination</h4>
                 <p class="footer-note">
-                    Donor phone numbers and sensitive patient details are never exposed publicly. All connections are mediated safely with hospital blood-bank guidance.
+                    Donors and patients can call, message on WhatsApp, or chat directly on LifeLine without waiting for admin approval. Always complete hospital cross-match screening before donation.
                 </p>
             </div>
         </div>

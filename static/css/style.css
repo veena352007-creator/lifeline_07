@@ -817,10 +817,17 @@ a {
 
 .status-approved,
 .status-connected,
+.status-direct,
+.status-donation,
 .status-fulfilled,
 .status-read {
     background-color: var(--green-bg);
     color: var(--green-ok);
+}
+
+.status-donor {
+    background-color: #E0F2FE;
+    color: #0369A1;
 }
 
 .status-rejected,
@@ -1714,7 +1721,9 @@ a {
 @media (max-width: 1024px) {
     .hero-grid,
     .form-layout-grid,
-    .about-grid {
+    .about-grid,
+    .direct-room-grid,
+    .portal-top-grid {
         grid-template-columns: 1fr;
     }
 
@@ -1792,5 +1801,263 @@ a {
 
     .hero-section {
         padding: 40px 0;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Direct Contact, WhatsApp, Peer Chat Room & Self-Service Portals
+   -------------------------------------------------------------------------- */
+
+.header-action-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.direct-note {
+    color: var(--green-ok);
+    font-weight: 700;
+    font-size: 0.86rem;
+}
+
+.direct-contact-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.direct-link {
+    color: var(--red-primary);
+    font-weight: 700;
+    word-break: break-word;
+}
+
+.direct-link:hover {
+    text-decoration: underline;
+}
+
+.copy-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border-radius: 999px;
+    border: 1px solid var(--grey-border);
+    background-color: var(--white);
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.copy-chip:hover {
+    border-color: var(--red-primary);
+    color: var(--red-primary);
+}
+
+.direct-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
+.direct-action-row .btn {
+    flex: 1 1 auto;
+}
+
+.btn-whatsapp {
+    background-color: #16A34A;
+    color: var(--white);
+    border-color: #16A34A;
+}
+
+.btn-whatsapp:hover {
+    background-color: #15803D;
+    border-color: #15803D;
+}
+
+.direct-reveal-box {
+    background-color: #F0FDF4;
+    border: 1.5px solid #86EFAC;
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.9rem;
+}
+
+.direct-reveal-box p {
+    margin: 0;
+    color: var(--text-dark);
+}
+
+.direct-room-grid {
+    display: grid;
+    grid-template-columns: 0.85fr 1.35fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.portal-top-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 0.85fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.direct-party-card {
+    background-color: var(--white);
+    border: 1px solid var(--grey-border);
+    border-radius: var(--radius-md);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+}
+
+.direct-party-card h3 {
+    font-size: 1.12rem;
+    margin: 8px 0 6px;
+}
+
+.party-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.party-meta {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.mt-sm {
+    margin-top: 12px;
+}
+
+.chat-panel {
+    background-color: var(--white);
+    border: 1px solid var(--grey-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.chat-panel-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--grey-border);
+    background-color: var(--grey-bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.chat-panel-header h2 {
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.chat-panel-header p {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+
+.chat-thread {
+    padding: 20px;
+    min-height: 320px;
+    max-height: 440px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background-color: #FAFBFC;
+}
+
+.chat-bubble {
+    max-width: 85%;
+    padding: 12px 15px;
+    border-radius: 12px;
+    border: 1px solid var(--grey-border);
+    background-color: var(--white);
+}
+
+.chat-patient {
+    align-self: flex-start;
+    border-left: 4px solid var(--red-primary);
+}
+
+.chat-donor {
+    align-self: flex-end;
+    background-color: #F0FDF4;
+    border-color: #BBF7D0;
+    border-right: 4px solid var(--green-ok);
+}
+
+.chat-bubble-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+}
+
+.chat-role-tag {
+    background-color: var(--grey-surface);
+    color: var(--text-dark);
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.chat-time {
+    color: var(--text-muted);
+    margin-left: auto;
+}
+
+.chat-text {
+    font-size: 0.92rem;
+    color: var(--text-dark);
+    word-break: break-word;
+}
+
+.chat-empty {
+    text-align: center;
+    color: var(--text-muted);
+    margin: auto;
+}
+
+.chat-compose-form {
+    padding: 18px 22px;
+    border-top: 1px solid var(--grey-border);
+    background-color: var(--white);
+}
+
+.chat-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.chat-input-row textarea {
+    flex: 1;
+}
+
+@media (max-width: 640px) {
+    .chat-input-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .chat-bubble {
+        max-width: 100%;
     }
 }

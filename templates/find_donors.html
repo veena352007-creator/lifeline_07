@@ -4,9 +4,9 @@
 {% block content %}
 <section class="page-header">
     <div class="container">
-        <span class="section-eyebrow">Location-Based Donor Search</span>
+        <span class="section-eyebrow">Location-Based Direct Donor Search</span>
         <h1>Find Blood Donors</h1>
-        <p>Search registered voluntary donors by blood group and location. Use the safe contact button to connect without exposing personal phone numbers.</p>
+        <p>Search registered voluntary donors by blood group and location. Call, WhatsApp, email, or start a direct chat with donors immediately—no admin mediation needed.</p>
     </div>
 </section>
 
@@ -112,20 +112,44 @@
                                     <strong>Last Donation:</strong>
                                     {{ donor.last_donation_date if donor.last_donation_date else 'Not specified' }}
                                 </span>
-                                <span class="privacy-note">&#128274; Contact protected for donor privacy</span>
+                                <span class="direct-contact-line">
+                                    <strong>Phone:</strong>
+                                    <a href="tel:{{ donor.mobile }}" class="direct-link">{{ donor.mobile }}</a>
+                                    <button type="button" class="copy-chip" data-copy="{{ donor.mobile }}" title="Copy phone number">Copy</button>
+                                </span>
+                                <span class="direct-contact-line">
+                                    <strong>Email:</strong>
+                                    <a href="mailto:{{ donor.email }}" class="direct-link">{{ donor.email }}</a>
+                                </span>
                             </div>
                         </div>
 
                         <div class="donor-card-footer">
+                            <div class="direct-action-row">
+                                <a href="tel:{{ donor.mobile }}" class="btn btn-primary btn-sm">
+                                    &#128222; Call Now
+                                </a>
+                                <a
+                                    href="https://wa.me/91{{ donor.mobile }}?text={{ ('Hello ' ~ donor.full_name ~ ', I found your ' ~ donor.blood_group ~ ' donor profile on LifeLine and urgently need blood support.')|urlencode }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="btn btn-whatsapp btn-sm"
+                                >
+                                    WhatsApp
+                                </a>
+                                <a href="mailto:{{ donor.email }}?subject={{ ('Urgent ' ~ donor.blood_group ~ ' Blood Support via LifeLine')|urlencode }}" class="btn btn-outline btn-sm">
+                                    Email
+                                </a>
+                            </div>
                             <button
                                 type="button"
-                                class="btn btn-primary btn-block open-connection-modal"
+                                class="btn btn-outline-red btn-sm btn-block open-connection-modal"
                                 data-target-type="donor"
                                 data-target-id="{{ donor.id }}"
                                 data-target-label="Donor {{ donor.full_name }} ({{ donor.blood_group }} – {{ donor.city_village }}, {{ donor.district }})"
-                                {% if donor.availability_status != 'Available' %}title="Donor is currently marked unavailable, but you may still send a request."{% endif %}
+                                {% if donor.availability_status != 'Available' %}title="Donor is currently marked unavailable, but you may still contact them directly."{% endif %}
                             >
-                                Request Safe Contact
+                                Direct Message &amp; Live Chat
                             </button>
                         </div>
                     </article>

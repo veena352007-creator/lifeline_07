@@ -12,19 +12,23 @@
             </span>
             <h1>Donate Blood, Save Lives.</h1>
             <p class="hero-description">
-                LifeLine is a community-driven platform connecting voluntary blood donors with patients and families during medical emergencies. Search verified donors by blood group and location—quickly, safely, and responsibly.
+                LifeLine connects voluntary blood donors directly with patients and families during medical emergencies. Search matching donors or active requests and connect immediately via phone, WhatsApp, or live chat—with zero admin delays.
             </p>
             <div class="hero-actions">
                 <a href="{{ url_for('register_donor') }}" class="btn btn-primary btn-lg">
                     <span aria-hidden="true">&#10084;</span> Become a Donor
                 </a>
                 <a href="{{ url_for('find_donors') }}" class="btn btn-outline-red btn-lg">
-                    <span aria-hidden="true">&#128269;</span> Find Blood Donors
+                    <span aria-hidden="true">&#128269;</span> Find &amp; Contact Donors
                 </a>
             </div>
             <div class="hero-sub-actions">
                 <span>Need blood urgently?</span>
                 <a href="{{ url_for('request_blood') }}" class="text-link">Submit a Blood Request &rarr;</a>
+                <span>|</span>
+                <a href="{{ url_for('donor_portal') }}" class="text-link">Donor Portal</a>
+                <span>|</span>
+                <a href="{{ url_for('track_request') }}" class="text-link">Track Request</a>
             </div>
         </div>
 
@@ -80,7 +84,7 @@
                 <span class="section-eyebrow">Urgent Community Needs</span>
                 <h2>Emergency Blood Requests</h2>
                 <p class="section-subtitle">
-                    Critical and urgent blood requests sorted by priority. Patient identities and personal phone numbers are protected.
+                    Critical and urgent blood requests sorted by priority. Reach out directly by phone, WhatsApp, or instant donor chat—no admin mediation needed.
                 </p>
             </div>
             <div class="section-header-actions">
@@ -113,24 +117,42 @@
                                 &#128205; {{ req.city }}, {{ req.district }}, {{ req.state }}
                             </p>
                             <div class="request-details-mini">
-                                <span><strong>Patient Ref:</strong> {{ req.patient_name|mask_name }}</span>
+                                <span><strong>Patient:</strong> {{ req.patient_name }}</span>
                                 <span><strong>Required By:</strong> {{ req.required_date }}</span>
+                                <span class="direct-contact-line">
+                                    <strong>Direct Contact:</strong>
+                                    <a href="tel:{{ req.contact_number }}" class="direct-link">{{ req.contact_number }}</a>
+                                    <button type="button" class="copy-chip" data-copy="{{ req.contact_number }}" title="Copy phone number">Copy</button>
+                                </span>
                             </div>
                         </div>
 
                         <div class="request-card-footer">
-                            <button
-                                type="button"
-                                class="btn btn-primary btn-sm open-connection-modal"
-                                data-target-type="blood_request"
-                                data-target-id="{{ req.id }}"
-                                data-target-label="Request {{ req.request_code }} ({{ req.blood_group }} at {{ req.hospital_name }})"
-                            >
-                                Offer to Donate
-                            </button>
-                            <a href="{{ url_for('find_donors', blood_group=req.blood_group, state=req.state) }}" class="btn btn-outline btn-sm">
-                                Match Donors
-                            </a>
+                            <div class="direct-action-row">
+                                <a href="tel:{{ req.contact_number }}" class="btn btn-primary btn-sm">
+                                    &#128222; Call Patient
+                                </a>
+                                <a
+                                    href="https://wa.me/91{{ req.contact_number }}?text={{ ('Hello, I saw your ' ~ req.blood_group ~ ' blood request (' ~ req.request_code ~ ') at ' ~ req.hospital_name ~ ' on LifeLine and would like to help donate.')|urlencode }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="btn btn-whatsapp btn-sm"
+                                >
+                                    WhatsApp
+                                </a>
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-red btn-sm open-connection-modal"
+                                    data-target-type="blood_request"
+                                    data-target-id="{{ req.id }}"
+                                    data-target-label="Request {{ req.request_code }} ({{ req.blood_group }} at {{ req.hospital_name }})"
+                                >
+                                    Direct Offer &amp; Chat
+                                </button>
+                                <a href="{{ url_for('find_donors', blood_group=req.blood_group, state=req.state) }}" class="btn btn-outline btn-sm">
+                                    Match Donors
+                                </a>
+                            </div>
                         </div>
                     </article>
                 {% endfor %}
@@ -169,12 +191,12 @@
             </div>
 
             <div class="info-card">
-                <div class="info-icon" aria-hidden="true">&#128274;</div>
-                <h3>Privacy-First Coordination</h3>
+                <div class="info-icon" aria-hidden="true">&#9889;</div>
+                <h3>Direct Donor–Patient Contact</h3>
                 <ul class="check-list">
-                    <li>Donor phone numbers and addresses are <strong>never shown publicly</strong></li>
-                    <li>Patient personal information is masked on public dashboards</li>
-                    <li>Safe request-to-connect workflow logs every inquiry cleanly</li>
+                    <li>Call, WhatsApp, or email donors &amp; patients <strong>directly with zero admin delay</strong></li>
+                    <li>Instant peer-to-peer chat room for every blood connection</li>
+                    <li>Self-service Donor Portal &amp; Patient Request Tracker</li>
                     <li>Hospital blood-bank screening remains mandatory before transfusion</li>
                 </ul>
             </div>

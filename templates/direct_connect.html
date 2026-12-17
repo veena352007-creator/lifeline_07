@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Direct Connect {{ connection.reference_code }} – LifeLine{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container header-flex-row">
+        <div>
+            <span class="section-eyebrow">Direct Donor–Patient Coordination • No Admin Involvement</span>
+            <h1>Direct Chat Room: <span class="request-code-big">{{ connection.reference_code }}</span></h1>
+            <p>Exchange direct messages, call or WhatsApp directly, and update donation progress between donor and patient.</p>
+        </div>
+        <div class="header-action-group">
+            <span class="status-pill status-{{ connection.status.split()[0]|lower }}" id="roomStatusBadge">{{ connection.status }}</span>
+            <button type="button" class="btn btn-outline btn-sm copy-chip" data-copy="{{ request.url }}">Copy Chat Link</button>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container direct-room-grid">
+        <!-- Left Column: Direct Contact Cards & Status -->
+        <aside class="sidebar-stack">
+            {% if connection.target_type == 'donor' %}
+                <!-- Donor Card (Target) -->
+                <div class="direct-party-card">
+                    <div class="party-header">
+                        <span class="badge badge-soft-red">Voluntary Donor</span>
+                        {% if connection.donor_blood_group %}
+                            <span class="blood-badge">{{ connection.donor_blood_group }}</span>
+                        {% endif %}
+                    </div>
+                    <h3>{{ connection.donor_name or 'Donor Profile Removed' }}</h3>
+                    {% if connection.donor_mobile %}
+                        <p class="party-meta">&#128205; {{ connection.donor_city }}, {{ connection.donor_district }}, {{ connection.donor_state }}</p>
+                        <p class="party-meta"><strong>Status:</strong> {{ connection.donor_availability }}</p>
+                        <p class="party-meta">
+                            <strong>Phone:</strong>
+                            <a href="tel:{{ connection.donor_mobile }}" class="direct-link">{{ connection.donor_mobile }}</a>
+                            <button type="button" class="copy-chip" data-copy="{{ connection.donor_mobile }}">Copy</button>
+                        </p>
+                        {% if connection.donor_email %}
+                            <p class="party-meta"><strong>Email:</strong> <a href="mailto:{{ connection.donor_email }}" class="direct-link">{{ connection.donor_email }}</a></p>
+                        {% endif %}
+                        <div class="direct-action-row mt-sm">
+                            <a href="tel:{{ connection.donor_mobile }}" class="btn btn-primary btn-sm">&#128222; Call Donor</a>
+                            <a href="https://wa.me/91{{ connection.donor_mobile }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Patient / Requester Card -->
+                <div class="direct-party-card">
+                    <div class="party-header">
+                        <span class="badge badge-soft-red">Patient / Requester</span>
+                    </div>
+                    <h3>{{ connection.requester_name }}</h3>
+                    <p class="party-meta">&#127973; {{ connection.hospital_or_city }}</p>
+                    <p class="party-meta">
+                        <strong>Phone:</strong>
+                        <a href="tel:{{ connection.requester_phone }}" class="direct-link">{{ connection.requester_phone }}</a>
+                        <button type="button" class="copy-chip" data-copy="{{ connection.requester_phone }}">Copy</button>
+                    </p>
+                    {% if connection.requester_email %}
+                        <p class="party-meta"><strong>Email:</strong> <a href="mailto:{{ connection.requester_email }}" class="direct-link">{{ connection.requester_email }}</a></p>
+                    {% endif %}
+                    <div class="direct-action-row mt-sm">
+                        <a href="tel:{{ connection.requester_phone }}" class="btn btn-outline-red btn-sm">&#128222; Call Patient</a>
+                        <a href="https://wa.me/91{{ connection.requester_phone }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                    </div>
+                </div>
+            {% else %}
+                <!-- Blood Request / Patient Card (Target) -->
+                <div class="direct-party-card">
+                    <div class="party-header">
+                        <span class="badge badge-soft-red">Patient / Request {{ connection.target_request_code }}</span>
+                        {% if connection.target_blood_group %}
+                            <span class="blood-badge">{{ connection.target_blood_group }}</span>
+                        {% endif %}
+                    </div>
+                    <h3>{{ connection.target_patient_name or 'Request Removed' }}</h3>
+                    {% if connection.target_contact_number %}
+                        <p class="party-meta">&#127973; {{ connection.target_hospital_name }}</p>
+                        <p class="party-meta">&#128205; {{ connection.target_city }}, {{ connection.target_district }}, {{ connection.target_state }}</p>
+                        <p class="party-meta"><strong>Needed:</strong> {{ connection.target_units_required }} unit(s) by {{ connection.target_required_date }} ({{ connection.target_emergency_level }})</p>
+                        <p class="party-meta">
+                            <strong>Phone:</strong>
+                            <a href="tel:{{ connection.target_contact_number }}" class="direct-link">{{ connection.target_contact_number }}</a>
+                            <button type="button" class="copy-chip" data-copy="{{ connection.target_contact_number }}">Copy</button>
+                        </p>
+                        <div class="direct-action-row mt-sm">
+                            <a href="tel:{{ connection.target_contact_number }}" class="btn btn-primary btn-sm">&#128222; Call Patient</a>
+                            <a href="https://wa.me/91{{ connection.target_contact_number }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Offering Donor Card -->
+                <div class="direct-party-card">
+                    <div class="party-header">
+                        <span class="badge badge-soft-red">Offering Donor</span>
+                    </div>
+                    <h3>{{ connection.requester_name }}</h3>
+                    <p class="party-meta">&#128205; {{ connection.hospital_or_city }}</p>
+                    <p class="party-meta">
+                        <strong>Phone:</strong>
+                        <a href="tel:{{ connection.requester_phone }}" class="direct-link">{{ connection.requester_phone }}</a>
+                        <button type="button" class="copy-chip" data-copy="{{ connection.requester_phone }}">Copy</button>
+                    </p>
+                    {% if connection.requester_email %}
+                        <p class="party-meta"><strong>Email:</strong> <a href="mailto:{{ connection.requester_email }}" class="direct-link">{{ connection.requester_email }}</a></p>
+                    {% endif %}
+                    <div class="direct-action-row mt-sm">
+                        <a href="tel:{{ connection.requester_phone }}" class="btn btn-outline-red btn-sm">&#128222; Call Donor</a>
+                        <a href="https://wa.me/91{{ connection.requester_phone }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">WhatsApp</a>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Self-Service Status Control -->
+            <div class="sidebar-card sidebar-card-accent">
+                <h3>Update Coordination Status</h3>
+                <p>Donor or patient can update this connection directly—no admin approval required.</p>
+                <form method="POST" action="{{ url_for('direct_connect_update_status', reference_code=connection.reference_code) }}" class="status-update-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-group">
+                        <label for="directStatusSelect">Current Stage</label>
+                        <select id="directStatusSelect" name="status">
+                            {% for st in connection_statuses %}
+                                <option value="{{ st }}" {% if connection.status == st %}selected{% endif %}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm btn-block">Save Status</button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Right Column: Live Peer-to-Peer Chat -->
+        <div class="chat-panel" id="directChatPanel" data-api-url="{{ url_for('api_direct_connect_messages', reference_code=connection.reference_code) }}">
+            <div class="chat-panel-header">
+                <div>
+                    <h2>Direct Donor–Patient Messages</h2>
+                    <p>Messages sync automatically between donor and patient.</p>
+                </div>
+                <span class="badge badge-soft-red">Live Peer Chat</span>
+            </div>
+
+            <div class="chat-thread" id="chatThread">
+                {% for msg in messages %}
+                    <div class="chat-bubble chat-{{ msg.sender_role }}">
+                        <div class="chat-bubble-meta">
+                            <strong>{{ msg.sender_name }}</strong>
+                            <span class="chat-role-tag">{{ 'Donor' if msg.sender_role == 'donor' else 'Patient / Attendant' }}</span>
+                            <span class="chat-time">{{ msg.created_at }}</span>
+                        </div>
+                        <p class="chat-text">{{ msg.message }}</p>
+                    </div>
+                {% else %}
+                    <p class="chat-empty">No messages yet. Start coordinating directly below!</p>
+                {% endfor %}
+            </div>
+
+            <form method="POST" action="{{ url_for('direct_connect_room', reference_code=connection.reference_code) }}" id="directChatForm" class="chat-compose-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="chatSenderRole">I am replying as</label>
+                        <select id="chatSenderRole" name="sender_role" required>
+                            <option value="patient" {% if default_role == 'patient' %}selected{% endif %}>Patient / Attendant</option>
+                            <option value="donor" {% if default_role == 'donor' %}selected{% endif %}>Voluntary Donor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="chatSenderName">Your Name (Optional)</label>
+                        <input type="text" id="chatSenderName" name="sender_name" value="{{ default_name }}" placeholder="Auto-filled if left blank">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="chatMessageInput">Message <span class="required">*</span></label>
+                    <div class="chat-input-row">
+                        <textarea id="chatMessageInput" name="message" rows="2" required minlength="2" maxlength="600" placeholder="Share hospital counter number, arrival ETA, or confirmation..."></textarea>
+                        <button type="submit" class="btn btn-primary" id="chatSendBtn">Send</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

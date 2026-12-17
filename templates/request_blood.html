@@ -6,7 +6,7 @@
     <div class="container">
         <span class="section-eyebrow">Emergency &amp; Scheduled Support</span>
         <h1>Request Blood</h1>
-        <p>Submit a blood requirement request. A unique Blood Request ID will be generated for tracking while keeping sensitive patient details private.</p>
+        <p>Submit a blood requirement request. It goes live immediately so voluntary donors can call, WhatsApp, or chat with you directly without waiting for an admin.</p>
     </div>
 </section>
 
@@ -24,15 +24,16 @@
                         has been recorded with priority <strong>{{ created_request.emergency_level }}</strong>.
                     </p>
                     <div class="receipt-actions">
-                        <a href="{{ url_for('requests_dashboard') }}" class="btn btn-primary">View Blood Request Dashboard</a>
-                        <a href="{{ url_for('find_donors', blood_group=created_request.blood_group) }}" class="btn btn-outline-red">Search Matching Donors</a>
+                        <a href="{{ url_for('track_request') }}" class="btn btn-primary">Open Patient Tracker &amp; Direct Offers</a>
+                        <a href="{{ url_for('find_donors', blood_group=created_request.blood_group) }}" class="btn btn-outline-red">Call Matching Donors Directly</a>
+                        <a href="{{ url_for('requests_dashboard') }}" class="btn btn-outline">View Dashboard</a>
                     </div>
                 </div>
             {% endif %}
 
             <div class="form-card-header">
                 <h2>Blood Request Form</h2>
-                <p>All fields marked <span class="required">*</span> are required. Patient phone numbers are visible only to authorized administrators.</p>
+                <p>All fields marked <span class="required">*</span> are required. Your contact number is displayed on the Blood Request Dashboard so donors can reach you immediately.</p>
             </div>
 
             <form method="POST" action="{{ url_for('request_blood') }}" id="bloodRequestForm" novalidate>
@@ -119,7 +120,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="contact_number">Attendant / Desk Contact Number (Private) <span class="required">*</span></label>
+                        <label for="contact_number">Direct Contact Number (10 digits) <span class="required">*</span></label>
                         <input
                             type="tel"
                             id="contact_number"
@@ -202,9 +203,9 @@
             </div>
 
             <div class="sidebar-card">
-                <h3>Patient Privacy Notice</h3>
+                <h3>Direct Donor Coordination</h3>
                 <p>
-                    On the public Blood Request Dashboard, patient names are automatically masked and contact phone numbers are hidden. Only verified administrators view full contact details to coordinate safely.
+                    Your contact number is shown directly to potential donors on the Blood Request Dashboard so they can call, WhatsApp, or message you without admin delays. Manage offers or mark fulfilled anytime in the <a href="{{ url_for('track_request') }}" class="text-link">Patient Tracker</a>.
                 </p>
             </div>
         </aside>

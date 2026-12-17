@@ -5,11 +5,12 @@
 <section class="page-header">
     <div class="container header-flex-row">
         <div>
-            <span class="section-eyebrow">Live Active Requirements</span>
+            <span class="section-eyebrow">Live Active Requirements • Direct Contact</span>
             <h1>Blood Request Dashboard</h1>
-            <p>Browse active blood requests prioritized by emergency level. Critical requests are highlighted for immediate community response.</p>
+            <p>Browse active blood requests prioritized by emergency level. Contact patients or hospital attendants directly by phone, WhatsApp, or instant chat without waiting for an admin.</p>
         </div>
-        <div>
+        <div class="header-action-group">
+            <a href="{{ url_for('track_request') }}" class="btn btn-outline">Track My Request</a>
             <a href="{{ url_for('request_blood') }}" class="btn btn-primary btn-lg">+ New Blood Request</a>
         </div>
     </div>
@@ -81,7 +82,7 @@
             <p class="results-count">
                 Showing <strong>{{ blood_requests|length }}</strong> blood request{% if blood_requests|length != 1 %}s{% endif %}
             </p>
-            <p class="privacy-note">&#128274; Patient names are masked and phone numbers are hidden for safety.</p>
+            <p class="direct-note">&#9889; Direct Donor–Patient Contact enabled (no admin delay).</p>
         </div>
 
         {% if blood_requests %}
@@ -108,25 +109,46 @@
                                 &#128205; {{ req.city }}, {{ req.district }}, {{ req.state }}
                             </p>
                             <div class="request-details-mini">
-                                <span><strong>Patient Ref:</strong> {{ req.patient_name|mask_name }}</span>
+                                <span><strong>Patient:</strong> {{ req.patient_name }}</span>
                                 <span><strong>Required Date:</strong> {{ req.required_date }}</span>
+                                <span class="direct-contact-line">
+                                    <strong>Direct Contact:</strong>
+                                    <a href="tel:{{ req.contact_number }}" class="direct-link">{{ req.contact_number }}</a>
+                                    <button type="button" class="copy-chip" data-copy="{{ req.contact_number }}" title="Copy phone number">Copy</button>
+                                </span>
+                                {% if req.additional_info %}
+                                    <span><strong>Note:</strong> {{ req.additional_info }}</span>
+                                {% endif %}
                             </div>
                         </div>
 
                         <div class="request-card-footer">
                             {% if req.status != 'Fulfilled' %}
-                                <button
-                                    type="button"
-                                    class="btn btn-primary btn-sm open-connection-modal"
-                                    data-target-type="blood_request"
-                                    data-target-id="{{ req.id }}"
-                                    data-target-label="Request {{ req.request_code }} ({{ req.blood_group }} at {{ req.hospital_name }})"
-                                >
-                                    Offer to Donate
-                                </button>
-                                <a href="{{ url_for('find_donors', blood_group=req.blood_group, state=req.state) }}" class="btn btn-outline btn-sm">
-                                    Find {{ req.blood_group }} Donors
-                                </a>
+                                <div class="direct-action-row">
+                                    <a href="tel:{{ req.contact_number }}" class="btn btn-primary btn-sm">
+                                        &#128222; Call Patient
+                                    </a>
+                                    <a
+                                        href="https://wa.me/91{{ req.contact_number }}?text={{ ('Hello, I saw your ' ~ req.blood_group ~ ' blood request (' ~ req.request_code ~ ') at ' ~ req.hospital_name ~ ' on LifeLine and would like to help donate.')|urlencode }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="btn btn-whatsapp btn-sm"
+                                    >
+                                        WhatsApp
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-red btn-sm open-connection-modal"
+                                        data-target-type="blood_request"
+                                        data-target-id="{{ req.id }}"
+                                        data-target-label="Request {{ req.request_code }} ({{ req.blood_group }} at {{ req.hospital_name }})"
+                                    >
+                                        Direct Offer &amp; Chat
+                                    </button>
+                                    <a href="{{ url_for('find_donors', blood_group=req.blood_group, state=req.state) }}" class="btn btn-outline btn-sm">
+                                        Match Donors
+                                    </a>
+                                </div>
                             {% else %}
                                 <span class="fulfilled-label">&#10003; Request Fulfilled</span>
                             {% endif %}
